@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Equity &amp; IPO Tracker Pro</title>
-  <link rel="manifest" href="manifest.json">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
   <style>
     :root, [data-theme="quantum"] {
@@ -819,6 +818,28 @@
                 <option value="WAIT (RALLIED)">Wait (Rallied)</option>
                 <option value="AVOID / WAIT">Avoid / Wait</option>
               </select>
+              <select id="dash-score" class="filter-select">
+                <option value="ALL">All Tech Scores</option>
+                <option value="HIGH">Strong Setup (70–100)</option>
+                <option value="MID">Neutral (45–69)</option>
+                <option value="LOW">Weak Setup (&lt;45)</option>
+              </select>
+              <select id="dash-momentum" class="filter-select">
+                <option value="ALL">All Momentum</option>
+                <option value="MACD_BULL">MACD Bullish</option>
+                <option value="MACD_BEAR">MACD Bearish</option>
+                <option value="EMA_BULL">EMA 20 &gt; 50</option>
+                <option value="EMA_BEAR">EMA 20 &lt; 50</option>
+                <option value="BB_LOW">BB %B Oversold (&le;15%)</option>
+                <option value="BB_HIGH">BB %B Stretched (&ge;85%)</option>
+                <option value="RSI_LOW">RSI Oversold (&lt;30)</option>
+              </select>
+              <select id="dash-volatility" class="filter-select">
+                <option value="ALL">All Volatility (ATR%)</option>
+                <option value="LOW">Low Vol (&lt;2%)</option>
+                <option value="MED">Medium Vol (2–4%)</option>
+                <option value="HIGH">High Vol (&gt;4%)</option>
+              </select>
             </div>
             <div class="toolbar-right">
               <button id="exp-dash-csv" class="btn btn-outline btn-sm">Export CSV</button>
@@ -1536,6 +1557,33 @@
         return (prev && prev > 0) ? (curr - prev) / prev : null;
       }
 
+      function renderSparklineSVG(series, targetBuy) {
+        const pts = Array.isArray(series) ? series.slice(-30) : [];
+        if (pts.length < 2) {
+          return `<span class="muted-text" title="Needs 2+ logged days (${pts.length}/2)">—</span>`;
+        }
+        const w = 86, h = 24, pad = 3;
+        const tVal = toNum(targetBuy);
+        let minP = Math.min(...pts), maxP = Math.max(...pts);
+        if (tVal !== null && tVal > 0) {
+          minP = Math.min(minP, tVal);
+          maxP = Math.max(maxP, tVal);
+        }
+        const span = (maxP - minP) || 1;
+        const toX = i => pad + (i / (pts.length - 1)) * (w - pad * 2);
+        const toY = v => pad + (1 - (v - minP) / span) * (h - pad * 2);
+        const poly = pts.map((v, i) => `${toX(i).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
+        const isUp = pts[pts.length - 1] >= pts[0];
+        const stroke = isUp ? 'var(--emerald)' : 'var(--crimson)';
+        const lastX = toX(pts.length - 1).toFixed(1);
+        const lastY = toY(pts[pts.length - 1]).toFixed(1);
+        const targetLine = (tVal !== null && tVal > 0)
+          ? `<line x1="${pad}" y1="${toY(tVal).toFixed(1)}" x2="${w - pad}" y2="${toY(tVal).toFixed(1)}" stroke="var(--amber)" stroke-width="1" stroke-dasharray="2,2" opacity="0.8" />`
+          : '';
+        const tip = `30D Trend (${pts.length}d): ${fmtINR(pts[0])} → ${fmtINR(pts[pts.length - 1])}${tVal ? ' | Target: ' + fmtINR(tVal) : ''}`;
+        return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" title="${esc(tip)}" style="display:block;margin:0 auto;overflow:visible;">${targetLine}<polyline fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${poly}" /><circle cx="${lastX}" cy="${lastY}" r="2.3" fill="${stroke}" /></svg>`;
+      }
+
       function getActiveNews(stockId) {
         for (let m = MONTHS.length - 1; m >= 0; m--) {
           const log = state.dailyLogs[`${MONTHS[m].id}__${stockId}`];
@@ -1601,6 +1649,18 @@
           if (vs20DmaPct >= 0) { techScore += 4; scoreNotes.push('Above 20-DMA (+4)'); }
           else { techScore -= 3; scoreNotes.push('Below 20-DMA (-3)'); }
         }
+        if (ema20 !== null && ema50 !== null) {
+          if (ema20 > ema50) { techScore += 5; scoreNotes.push('EMA 20 > 50 Bullish (+5)'); }
+          else { techScore -= 5; scoreNotes.push('EMA 20 < 50 Bearish (-5)'); }
+        }
+        if (macdObj.macd !== null && macdObj.signal !== null) {
+          if (macdObj.macd >= macdObj.signal) { techScore += 6; scoreNotes.push('MACD Bullish (+6)'); }
+          else { techScore -= 6; scoreNotes.push('MACD Bearish (-6)'); }
+        }
+        if (bbPctB !== null) {
+          if (bbPctB <= 0.15) { techScore += 6; scoreNotes.push(`BB %B Oversold ${(bbPctB * 100).toFixed(0)}% (+6)`); }
+          else if (bbPctB >= 0.85) { techScore -= 6; scoreNotes.push(`BB %B Overbought ${(bbPctB * 100).toFixed(0)}% (-6)`); }
+        }
         if (rsi14 !== null) {
           if (rsi14 < 30) { techScore += 10; scoreNotes.push(`RSI Oversold ${rsi14} (+10)`); }
           else if (rsi14 > 70) { techScore -= 8; scoreNotes.push(`RSI Overbought ${rsi14} (-8)`); }
@@ -1631,7 +1691,7 @@
           deliveryFlag = 'AVOID / WAIT';
         }
 
-        return { latest, asOfDate, low3m, low6m, logCount, pctAbove3M, pctAbove6M, entryVsTargetDiffPct, wishlistToCurrPct, pctAwayBuyZone, pctOff52H, rangePos52, dma20, vs20DmaPct, ema20, ema50, macd: macdObj.macd, macdSignal: macdObj.signal, macdHist: macdObj.hist, atr14: atrObj.atr, atr14Pct: atrObj.atrPct, bbPctB, dayChgPct, ret1WPct, ret1MPct, rsi14, vs50DmaPct, vs200DmaPct, maCross, histSignal, deliveryFlag, techScore, scoreReason, activeNews: news };
+        return { latest, asOfDate, low3m, low6m, logCount, series, pctAbove3M, pctAbove6M, entryVsTargetDiffPct, wishlistToCurrPct, pctAwayBuyZone, pctOff52H, rangePos52, dma20, vs20DmaPct, ema20, ema50, macd: macdObj.macd, macdSignal: macdObj.signal, macdHist: macdObj.hist, atr14: atrObj.atr, atr14Pct: atrObj.atrPct, bbPctB, dayChgPct, ret1WPct, ret1MPct, rsi14, vs50DmaPct, vs200DmaPct, maCross, histSignal, deliveryFlag, techScore, scoreReason, activeNews: news };
       }
 
       function computePortfolioSummary() {
@@ -1965,6 +2025,13 @@
               <div class="kpi-card"><div class="kpi-label">% Off 52W High</div><div class="kpi-value" style="font-size:14px;">${fmtPct(m.pctOff52H)}</div></div>
             </div>
             <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;">Annual Dashboard Signals</div>
+            <div style="background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-secondary);">30D Price Trend</div>
+                <div class="muted-text" style="font-size:11px;">Last 30 logged EOD closes${toNum(s.targetBuy) ? ' &bull; Amber dashed = Target Buy' : ''}</div>
+              </div>
+              <div style="transform:scale(1.35);transform-origin:right center;padding-right:4px;">${renderSparklineSVG(m.series, s.targetBuy)}</div>
+            </div>
             <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));margin-bottom:14px;">
               <div class="kpi-card kpi-accent"><div class="kpi-label">Latest Close</div><div class="kpi-value" style="font-size:14px;">${fmtINR(m.latest)}</div><div class="kpi-sub">As-Of: ${esc(m.asOfDate)}</div></div>
               <div class="kpi-card"><div class="kpi-label">Wishlist &rarr; Curr %</div><div class="kpi-value ${isNum(m.wishlistToCurrPct) ? (m.wishlistToCurrPct >= 0 ? 'pos-text' : 'neg-text') : ''}" style="font-size:14px;">${fmtPct(m.wishlistToCurrPct)}</div></div>
@@ -2024,6 +2091,9 @@
         const sectorFilter = secSel.value;
         const advisorFilter = document.getElementById('dash-advisor').value;
         const deliveryFilter = document.getElementById('dash-delivery').value;
+        const scoreFilter = document.getElementById('dash-score') ? document.getElementById('dash-score').value : 'ALL';
+        const momentumFilter = document.getElementById('dash-momentum') ? document.getElementById('dash-momentum').value : 'ALL';
+        const volFilter = document.getElementById('dash-volatility') ? document.getElementById('dash-volatility').value : 'ALL';
         const q = globalSearchQuery.toLowerCase();
 
         const computed = state.stocks.map(s => ({ stock: s, m: computeMetrics(s) }));
@@ -2072,7 +2142,7 @@
         document.getElementById('dash-thead').innerHTML = `<tr>
           <th class="sticky-col">Ticker</th><th>Company</th><th>Sector</th><th class="center">Picked Up Date</th>
           <th class="num">Wishlist Entry (₹)</th><th class="num">Target Buy (₹)</th><th class="num">Entry vs Target Diff (%)</th>
-          <th class="num">Latest Close (₹)</th><th class="center">As-Of Date</th><th class="num">Wishlist → Curr %</th>
+          <th class="num">Latest Close (₹)</th><th class="center">30D Trend</th><th class="center">As-Of Date</th><th class="num">Wishlist → Curr %</th>
           <th class="num">3M Low %</th><th class="num">6M Low %</th>
           <th class="num">% Away Buy Zone</th><th class="num">% Off 52W High</th><th class="num">52W Range Meter</th>
           <th class="num">Day %</th><th class="num">1W %</th><th class="num">1M %</th>
@@ -2090,8 +2160,24 @@
           const adv = ADVISOR_SIGNALS.includes(stock.advisorSignal) ? stock.advisorSignal : 'Personal Wishlist';
           const okAdv = advisorFilter === 'ALL' || adv === advisorFilter;
           const okDeliv = deliveryFilter === 'ALL' || m.deliveryFlag === deliveryFilter;
+          const okScore = scoreFilter === 'ALL'
+            || (scoreFilter === 'HIGH' && m.techScore >= 70)
+            || (scoreFilter === 'MID' && m.techScore >= 45 && m.techScore < 70)
+            || (scoreFilter === 'LOW' && m.techScore < 45);
+          const okMom = momentumFilter === 'ALL'
+            || (momentumFilter === 'MACD_BULL' && isNum(m.macd) && isNum(m.macdSignal) && m.macd >= m.macdSignal)
+            || (momentumFilter === 'MACD_BEAR' && isNum(m.macd) && isNum(m.macdSignal) && m.macd < m.macdSignal)
+            || (momentumFilter === 'EMA_BULL' && isNum(m.ema20) && isNum(m.ema50) && m.ema20 > m.ema50)
+            || (momentumFilter === 'EMA_BEAR' && isNum(m.ema20) && isNum(m.ema50) && m.ema20 < m.ema50)
+            || (momentumFilter === 'BB_LOW' && isNum(m.bbPctB) && m.bbPctB <= 0.15)
+            || (momentumFilter === 'BB_HIGH' && isNum(m.bbPctB) && m.bbPctB >= 0.85)
+            || (momentumFilter === 'RSI_LOW' && m.rsi14 !== null && m.rsi14 < 30);
+          const okVol = volFilter === 'ALL'
+            || (volFilter === 'LOW' && isNum(m.atr14Pct) && m.atr14Pct < 0.02)
+            || (volFilter === 'MED' && isNum(m.atr14Pct) && m.atr14Pct >= 0.02 && m.atr14Pct <= 0.04)
+            || (volFilter === 'HIGH' && isNum(m.atr14Pct) && m.atr14Pct > 0.04);
           const okMode = filterMode === 'ALL' || (filterMode === 'HELD' && port.byTicker[stock.ticker] && port.byTicker[stock.ticker].qty > 0) || (filterMode === 'IN BUY ZONE' && (m.deliveryFlag === 'STRONG BUY' || m.deliveryFlag === 'ACCUMULATE' || m.deliveryFlag === 'BUY ON DIP' || m.deliveryFlag === 'IN BUY ZONE')) || (filterMode === 'NEAR 52W LOW' && m.histSignal === 'NEAR 52W LOW') || (filterMode === 'ACTIVE NEWS' && m.activeNews !== null);
-          return okText && okSec && okAdv && okDeliv && okMode;
+          return okText && okSec && okAdv && okDeliv && okScore && okMom && okVol && okMode;
         });
 
         document.getElementById('dash-tbody').innerHTML = filtered.map(({ stock, m }) => {
@@ -2134,6 +2220,7 @@
             <td class="num">${fmtINR(stock.targetBuy)}</td>
             <td class="num ${isNum(m.entryVsTargetDiffPct) ? (m.entryVsTargetDiffPct >= 0 ? 'pos-text' : 'neg-text') : ''}">${fmtPct(m.entryVsTargetDiffPct)}</td>
             <td class="num" style="font-weight:700;">${fmtINR(m.latest)}</td>
+            <td class="center">${renderSparklineSVG(m.series, stock.targetBuy)}</td>
             <td class="center nowrap muted-text">${esc(m.asOfDate)}</td>
             <td class="num ${isNum(m.wishlistToCurrPct) ? (m.wishlistToCurrPct >= 0 ? 'pos-text' : 'neg-text') : ''}">${fmtPct(m.wishlistToCurrPct)}</td>
             <td class="num" title="${esc(tip3)}">${fmtPct(m.pctAbove3M)}</td>
@@ -2684,8 +2771,20 @@
         const r = document.getElementById('modal-root');
         r.innerHTML = `<div class="modal-card"><div class="modal-header"><h3>${ex ? 'Edit Stock: ' + esc(ex.ticker) : (pf.alertId ? 'Add New Alerted Stock to Wishlist' : 'Add New Wishlist Stock')}</h3></div>
           <form id="stock-form"><div class="modal-body modal-grid">
-            <div class="form-group"><label>Ticker * <span style="font-weight:500;color:var(--accent);">(New Official NSE Symbol)</span></label><input name="ticker" id="stock-ticker-input" class="form-input" required autocomplete="off" placeholder="e.g. TCS, WIPRO, ZOMATO" value="${esc(ex?.ticker || pf.ticker || '')}" /></div>
-            <div class="form-group"><label>Company *</label><input name="company" class="form-input" required autocomplete="off" placeholder="Full company name" value="${esc(ex?.company || pf.company || '')}" /></div>
+            <div id="stock-dup-err" class="error-banner hidden" style="grid-column:1/-1;margin-bottom:0;"></div>
+            <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:11px;align-items:end;">
+              <div class="form-group" style="margin-bottom:0;"><label style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Ticker * <span style="font-weight:500;color:var(--accent);text-transform:none;">(NSE Symbol)</span></label><input name="ticker" id="stock-ticker-input" class="form-input" required autocomplete="off" placeholder="e.g. TCS, WIPRO, ZOMATO" value="${esc(ex?.ticker || pf.ticker || '')}" /></div>
+              <div class="form-group" style="margin-bottom:0;"><label style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Company *</label><input name="company" class="form-input" required autocomplete="off" placeholder="Full company name" value="${esc(ex?.company || pf.company || '')}" /></div>
+            </div>
+            <div class="form-group" style="grid-column:1/-1;margin-bottom:4px;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:8px;padding:7px 10px;">
+                <span style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-secondary);margin-right:4px;">Quick Lookup:</span>
+                <a id="ql-screener" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-cyan-outline btn-sm">Screener.in &#8599;</a>
+                <a id="ql-tradingview" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">TradingView &#8599;</a>
+                <a id="ql-nse" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">NSE India &#8599;</a>
+                <a id="ql-tickertape" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Tickertape &#8599;</a>
+              </div>
+            </div>
             <div class="form-group"><label>Sector</label>
               <select id="sector-sel" name="sectorSelect" class="form-input">
                 <option value="">Select Sector...</option>
@@ -2712,13 +2811,26 @@
               </select>
             </div>
             <div class="form-group" style="grid-column:1/-1;"><label>Notes</label><input name="notes" class="form-input" value="${esc(ex?.notes || '')}" /></div>
-            <div id="stock-dup-err" class="error-banner hidden" style="grid-column:1/-1;margin-bottom:0;"></div>
           </div><div class="modal-footer"><button type="button" id="m-cancel" class="btn btn-outline">Cancel</button><button type="submit" id="stock-save-btn" class="btn btn-primary">Save Stock</button></div></form></div>`;
         r.classList.remove('hidden');
         document.getElementById('m-cancel').onclick = closeModal;
         const tickerField = document.getElementById('stock-ticker-input');
         const dupErrEl = document.getElementById('stock-dup-err');
         const saveStockBtn = document.getElementById('stock-save-btn');
+        function updateQuickLinks() {
+          const sym = String(tickerField.value || '').trim().toUpperCase().replace(/\s+/g, '');
+          const encoded = encodeURIComponent(sym);
+          const links = {
+            'ql-screener': sym ? `https://www.screener.in/company/${encoded}/consolidated/` : 'https://www.screener.in/',
+            'ql-tradingview': sym ? `https://www.tradingview.com/symbols/NSE-${encoded}/technicals/` : 'https://www.tradingview.com/',
+            'ql-nse': sym ? `https://www.nseindia.com/get-quotes/equity?symbol=${encoded}` : 'https://www.nseindia.com/',
+            'ql-tickertape': sym ? `https://www.tickertape.in/search?q=${encoded}` : 'https://www.tickertape.in/'
+          };
+          Object.keys(links).forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.href = links[id];
+          });
+        }
         function checkDuplicateTicker() {
           const val = String(tickerField.value || '').trim().toUpperCase();
           const match = val ? state.stocks.find(s => String(s.ticker || '').trim().toUpperCase() === val && (!ex || s.id !== ex.id)) : null;
@@ -2732,7 +2844,11 @@
           saveStockBtn.disabled = false;
           return null;
         }
-        tickerField.addEventListener('input', checkDuplicateTicker);
+        tickerField.addEventListener('input', () => {
+          updateQuickLinks();
+          checkDuplicateTicker();
+        });
+        updateQuickLinks();
         checkDuplicateTicker();
         if (tickerField && !ex) tickerField.focus();
         const sel = document.getElementById('sector-sel'), cust = document.getElementById('sector-custom');
@@ -3146,7 +3262,7 @@
 
       const searchEl = document.getElementById('global-search');
       if (searchEl) searchEl.oninput = e => { globalSearchQuery = e.target.value.trim(); renderAll(); };
-      ['dash-filter', 'dash-sector', 'dash-advisor', 'dash-delivery'].forEach(id => {
+      ['dash-filter', 'dash-sector', 'dash-advisor', 'dash-delivery', 'dash-score', 'dash-momentum', 'dash-volatility'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.onchange = renderDashboard;
       });
