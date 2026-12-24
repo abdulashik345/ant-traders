@@ -1093,6 +1093,7 @@
       const LAST_BACKUP_KEY = 'equity_ipo_last_backup_ts';
       const LIVE_PROXY_KEY = 'ant_live_proxy_url';
       const DEFAULT_LIVE_PROXY = 'https://qcglaihkykpntgpdpdhe.supabase.co/functions/v1/live-prices';
+      const STOCK_HISTORY_URL = 'https://qcglaihkykpntgpdpdhe.supabase.co/functions/v1/stock-history';
       let autoLiveTimer = null;
 
       // ==================== SUPABASE REST API (NATIVE FETCH) ====================
@@ -1287,7 +1288,6 @@
         const r = normalizeState(remote ? JSON.parse(JSON.stringify(remote)) : getDefaultData());
         const l = normalizeState(local ? JSON.parse(JSON.stringify(local)) : getDefaultData());
 
-        // Merge alerts by id, keeping the one with the latest status timestamp
         const alertMap = new Map();
         r.alerts.forEach(a => { if (a && a.id) alertMap.set(a.id, a); });
         l.alerts.forEach(a => {
@@ -1303,7 +1303,6 @@
           return tb - ta;
         });
 
-        // Merge dailyLogs per month__stockId and per day cell
         const mergedLogs = { ...r.dailyLogs };
         Object.keys(l.dailyLogs || {}).forEach(k => {
           const remLog = mergedLogs[k] || { prices: {}, news: '', consider: 'None' };
@@ -1315,7 +1314,6 @@
           };
         });
 
-        // Merge recently added stocks log without duplicates
         const recentMap = new Map();
         [...r.recentStocks, ...l.recentStocks].forEach(item => {
           if (item && item.ticker) recentMap.set(`${item.ticker}__${item.addedAt || ''}`, item);
@@ -1612,7 +1610,6 @@
         const rsi14 = computeRSI14(series);
         const pctAbove3M = (low3m && latest !== null) ? (latest - low3m) / low3m : null;
         const pctAbove6M = (low6m && latest !== null) ? (latest - low6m) / low6m : null;
-        // Entry vs Target Diff (%) calculated as (entryPrice - targetBuy) / targetBuy
         const entryVsTargetDiffPct = (entry !== null && target !== null && target !== 0) ? (entry - target) / target : null;
         const wishlistToCurrPct = (entry && latest !== null) ? (latest - entry) / entry : null;
         const pctAwayBuyZone = (target && latest !== null) ? (latest - target) / target : null;
@@ -2779,10 +2776,12 @@
             <div class="form-group" style="grid-column:1/-1;margin-bottom:4px;">
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:8px;padding:7px 10px;">
                 <span style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-secondary);margin-right:4px;">Quick Lookup:</span>
+                <button id="btn-fetch-history" type="button" class="btn btn-primary btn-sm">&#9889; Fetch 52W &amp; DMAs</button>
                 <a id="ql-screener" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-cyan-outline btn-sm">Screener.in &#8599;</a>
                 <a id="ql-tradingview" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">TradingView &#8599;</a>
                 <a id="ql-nse" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">NSE India &#8599;</a>
                 <a id="ql-tickertape" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Tickertape &#8599;</a>
+                <span id="history-fetch-status" aria-live="polite" style="font-size:11px;font-weight:500;color:var(--text-secondary);margin-left:auto;"></span>
               </div>
             </div>
             <div class="form-group"><label>Sector</label>
@@ -2794,16 +2793,16 @@
               <input id="sector-custom" name="sectorCustom" class="form-input ${isCustom ? '' : 'hidden'}" style="margin-top:6px;" placeholder="Enter custom sector" value="${isCustom ? esc(ex.sector) : ''}" />
             </div>
             <div class="form-group"><label>Entry Date</label><input name="entryDate" class="form-input" value="${esc(ex?.entryDate || '24-Dec-2026')}" /></div>
-            <div class="form-group"><label>Wishlist Entry (₹) *</label><input name="entryPrice" type="number" step="0.05" required class="form-input" value="${ex?.entryPrice ?? ''}" /></div>
-            <div class="form-group"><label>Target Buy (₹)</label><input name="targetBuy" type="number" step="0.05" class="form-input" value="${ex?.targetBuy ?? ''}" /></div>
-            <div class="form-group"><label>52W High (₹)</label><input name="high52" type="number" step="0.05" class="form-input" value="${ex?.high52 ?? ''}" /></div>
-            <div class="form-group"><label>52W Low (₹)</label><input name="low52" type="number" step="0.05" class="form-input" value="${ex?.low52 ?? ''}" /></div>
-            <div class="form-group"><label>50-DMA (₹)</label><input name="dma50" type="number" step="0.05" class="form-input" value="${ex?.dma50 ?? ''}" /></div>
-            <div class="form-group"><label>200-DMA (₹)</label><input name="dma200" type="number" step="0.05" class="form-input" value="${ex?.dma200 ?? ''}" /></div>
-            <div class="form-group"><label>P/E Ratio</label><input name="pe" type="number" step="0.01" class="form-input" placeholder="e.g. 24.5" value="${ex?.pe ?? ''}" /></div>
-            <div class="form-group"><label>Sector P/E</label><input name="sectorPe" type="number" step="0.01" class="form-input" placeholder="e.g. 28.0" value="${ex?.sectorPe ?? ''}" /></div>
-            <div class="form-group"><label>ROE (%)</label><input name="roe" type="number" step="0.01" class="form-input" placeholder="e.g. 18.5" value="${ex?.roe ?? ''}" /></div>
-            <div class="form-group"><label>Debt-to-Equity (D/E)</label><input name="deRatio" type="number" step="0.01" class="form-input" placeholder="e.g. 0.45" value="${ex?.deRatio ?? ''}" /></div>
+            <div class="form-group"><label>Wishlist Entry (₹) *</label><input name="entryPrice" type="number" step="any" required class="form-input" value="${ex?.entryPrice ?? ''}" /></div>
+            <div class="form-group"><label>Target Buy (₹)</label><input name="targetBuy" type="number" step="any" class="form-input" value="${ex?.targetBuy ?? ''}" /></div>
+            <div class="form-group"><label>52W High (₹)</label><input name="high52" type="number" step="any" class="form-input" value="${ex?.high52 ?? ''}" /></div>
+            <div class="form-group"><label>52W Low (₹)</label><input name="low52" type="number" step="any" class="form-input" value="${ex?.low52 ?? ''}" /></div>
+            <div class="form-group"><label>50-DMA (₹)</label><input name="dma50" type="number" step="any" class="form-input" value="${ex?.dma50 ?? ''}" /></div>
+            <div class="form-group"><label>200-DMA (₹)</label><input name="dma200" type="number" step="any" class="form-input" value="${ex?.dma200 ?? ''}" /></div>
+            <div class="form-group"><label>P/E Ratio</label><input name="pe" type="number" step="any" class="form-input" placeholder="e.g. 24.5" value="${ex?.pe ?? ''}" /></div>
+            <div class="form-group"><label>Sector P/E</label><input name="sectorPe" type="number" step="any" class="form-input" placeholder="e.g. 28.0" value="${ex?.sectorPe ?? ''}" /></div>
+            <div class="form-group"><label>ROE (%)</label><input name="roe" type="number" step="any" class="form-input" placeholder="e.g. 18.5" value="${ex?.roe ?? ''}" /></div>
+            <div class="form-group"><label>Debt-to-Equity (D/E)</label><input name="deRatio" type="number" step="any" class="form-input" placeholder="e.g. 0.45" value="${ex?.deRatio ?? ''}" /></div>
             <div class="form-group"><label>Upcoming Results Date</label><input name="resultsDate" type="date" class="form-input" value="${esc(ex?.resultsDate || '')}" /></div>
             <div class="form-group"><label>Advisor / Own Signal</label>
               <select name="advisorSignal" class="form-input">
@@ -2817,6 +2816,57 @@
         const tickerField = document.getElementById('stock-ticker-input');
         const dupErrEl = document.getElementById('stock-dup-err');
         const saveStockBtn = document.getElementById('stock-save-btn');
+        const stockFormEl = document.getElementById('stock-form');
+        const fetchHistBtn = document.getElementById('btn-fetch-history');
+        const fetchHistStatus = document.getElementById('history-fetch-status');
+
+        if (fetchHistBtn) {
+          fetchHistBtn.onclick = async () => {
+            const rawSym = String(tickerField.value || '').trim().toUpperCase().replace(/\.(NS|BO)$/i, '').replace(/\s+/g, '');
+            if (!rawSym) {
+              if (fetchHistStatus) { fetchHistStatus.style.color = 'var(--amber)'; fetchHistStatus.textContent = 'Enter a ticker first.'; }
+              tickerField.focus();
+              return;
+            }
+            const origLabel = fetchHistBtn.innerHTML;
+            fetchHistBtn.disabled = true;
+            fetchHistBtn.textContent = 'Fetching...';
+            if (fetchHistStatus) { fetchHistStatus.style.color = 'var(--text-secondary)'; fetchHistStatus.textContent = `Loading ${rawSym} history...`; }
+            try {
+              const res = await fetch(STOCK_HISTORY_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ symbol: rawSym })
+              });
+              const rawText = await res.text();
+              let json = null;
+              try { json = rawText ? JSON.parse(rawText) : {}; } catch (e) { throw new Error('Invalid JSON response from stock-history'); }
+              if (!res.ok || json.error) throw new Error(json.error || `HTTP ${res.status}`);
+              const setField = (name, val) => {
+                if (val === null || val === undefined || isNaN(Number(val))) return;
+                const el = stockFormEl.querySelector(`[name="${name}"]`);
+                if (el) { el.value = Number(val).toFixed(2); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+              };
+              setField('high52', json.high52);
+              setField('low52', json.low52);
+              setField('dma50', json.dma50);
+              setField('dma200', json.dma200);
+              const parts = [];
+              if (json.candlesCount) parts.push(`${json.candlesCount}d`);
+              if (json.dma50 == null) parts.push('no 50-DMA');
+              if (json.dma200 == null) parts.push('no 200-DMA');
+              if (fetchHistStatus) { fetchHistStatus.style.color = 'var(--emerald)'; fetchHistStatus.textContent = `Filled ${rawSym}${parts.length ? ' (' + parts.join(', ') + ')' : ''}`; }
+              showToast(`Auto-filled 52W & DMAs for ${rawSym}`);
+            } catch (err) {
+              if (fetchHistStatus) { fetchHistStatus.style.color = 'var(--crimson)'; fetchHistStatus.textContent = err.message || 'Fetch failed'; }
+              showToast(`History error: ${err.message}`);
+            } finally {
+              fetchHistBtn.disabled = false;
+              fetchHistBtn.innerHTML = origLabel;
+            }
+          };
+        }
+
         function updateQuickLinks() {
           const sym = String(tickerField.value || '').trim().toUpperCase().replace(/\s+/g, '');
           const encoded = encodeURIComponent(sym);
@@ -2853,7 +2903,7 @@
         if (tickerField && !ex) tickerField.focus();
         const sel = document.getElementById('sector-sel'), cust = document.getElementById('sector-custom');
         sel.onchange = () => cust.classList.toggle('hidden', sel.value !== '__OTHER__');
-        document.getElementById('stock-form').onsubmit = e => {
+        stockFormEl.onsubmit = e => {
           e.preventDefault(); const fd = new FormData(e.target);
           if (checkDuplicateTicker()) {
             showToast(`Ticker ${String(fd.get('ticker')).trim().toUpperCase()} is already available`);
