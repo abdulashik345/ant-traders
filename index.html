@@ -1247,6 +1247,31 @@
       const SUPABASE_KEY = 'sb_publishable_H9JB8FdF7_fBwm1tqTVVBg_s_QfVAgD';
       const SB_HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY };
 
+      // ==================== SHA-256 PASSWORD HASHING ====================
+      function isHashed(pwd) {
+        return typeof pwd === 'string' && pwd.startsWith('sha256:');
+      }
+
+      async function hashPassword(plain) {
+        const str = String(plain || '');
+        if (!str || isHashed(str)) return str;
+        const data = new TextEncoder().encode('ant_traders_salt_v1::' + str);
+        const buf = await crypto.subtle.digest('SHA-256', data);
+        return 'sha256:' + Array.from(new Uint8Array(buf))
+          .map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      async function migratePasswordsToHash() {
+        let changed = false;
+        for (const u of (state.users || [])) {
+          if (u && u.password && !isHashed(u.password)) {
+            u.password = await hashPassword(u.password);
+            changed = true;
+          }
+        }
+        if (changed) saveState(state, false);
+      }
+
       const ADVISOR_SIGNALS = ['Personal Wishlist', 'Liquide Advisor', 'Others'];
       function advisorBadgeClass(sig) {
         if (sig === 'Personal Wishlist') return 'b-green';
@@ -1587,10 +1612,12 @@
             lastCloudUpdatedAt = row.updated_at || new Date().toISOString();
             safeSet('localStorage', STORAGE_KEY, JSON.stringify(state));
             setSyncStatus('ok', 'Cloud Synced');
+            await migratePasswordsToHash();
             if (currentRole) renderAll();
             if (!silent) showToast('Synced latest data from cloud');
             return true;
           } else {
+            await migratePasswordsToHash();
             const ok = await pushStateToCloud(state, true);
             if (ok && !silent) showToast('Cloud database initialized');
             return ok;
@@ -2129,12 +2156,44 @@
           if (watchdogAdvisorFilter !== 'ALL' && adv !== watchdogAdvisorFilter) return;
           const m = computeMetrics(s);
           const target = toNum(s.targetBuy);
+          let hasBuyTrigger = false;
+
           if (target !== null && m.latest !== null && m.latest <= target) {
+            hasBuyTrigger = true;
             triggers.push({
               ticker: s.ticker, advisor: adv, type: 'TARGET BUY HIT', cls: 'b-green',
               detail: `CMP ${fmtINR(m.latest)} ≤ Target ${fmtINR(target)}`
             });
+          } else if (m.deliveryFlag === 'NEAR BUY ZONE' && target !== null && m.latest !== null) {
+            hasBuyTrigger = true;
+            triggers.push({
+              ticker: s.ticker, advisor: adv, type: 'NEAR BUY ZONE', cls: 'b-cyan',
+              detail: `CMP ${fmtINR(m.latest)} (${fmtPct(m.pctAwayBuyZone)} above Target ${fmtINR(target)})`
+            });
           }
+
+          if (m.deliveryFlag === 'BUY ON DIP') {
+            hasBuyTrigger = true;
+            triggers.push({
+              ticker: s.ticker, advisor: adv, type: 'BUY ON DIP', cls: 'b-cyan',
+              detail: `Tech Score ${m.techScore}/100${m.latest !== null ? ' • CMP ' + fmtINR(m.latest) : ''}`
+            });
+          }
+
+          if (!hasBuyTrigger && m.techScore > 70) {
+            triggers.push({
+              ticker: s.ticker, advisor: adv, type: 'STRONG TECH SETUP', cls: 'b-green',
+              detail: `Tech Score ${m.techScore}/100${m.latest !== null ? ' • CMP ' + fmtINR(m.latest) : ''}`
+            });
+          }
+
+          if (m.activeNews && m.activeNews.isNewRisk) {
+            triggers.push({
+              ticker: s.ticker, advisor: adv, type: 'NEW RISK NEWS', cls: 'b-red',
+              detail: m.activeNews.text
+            });
+          }
+
           if (m.rsi14 !== null && m.rsi14 < 30) {
             triggers.push({
               ticker: s.ticker, advisor: adv, type: 'RSI OVERSOLD', cls: 'b-cyan',
@@ -3089,12 +3148,12 @@
         const list = state.users.filter(u => (rf === 'ALL' || u.role === rf) && (sf === 'ALL' || u.status === sf) && (!q || u.username.toLowerCase().includes(q) || (u.fullName || '').toLowerCase().includes(q)));
         document.getElementById('users-tbody').innerHTML = list.map(u => {
           const isSelf = currentUser && u.username.toLowerCase() === currentUser.toLowerCase();
-          const showP = visiblePwdIds.has(u.id);
+          const hashed = isHashed(u.password);
           return `<tr>
             <td class="sticky-col nowrap">${esc(u.username)} ${isSelf ? '<span class="badge b-cyan">You</span>' : ''}</td>
             <td class="nowrap">${esc(u.fullName || '—')}</td>
             <td class="center"><span class="badge ${u.role === 'admin' ? 'b-green' : 'b-slate'}">${u.role === 'admin' ? 'Admin' : 'Research User'}</span></td>
-            <td class="nowrap"><code style="font-family:var(--font-mono);">${showP ? esc(u.password) : '••••••••'}</code> <button class="btn btn-outline btn-sm tog-pwd-row" data-id="${u.id}">${showP ? 'Hide' : 'Show'}</button></td>
+            <td class="nowrap"><span class="badge ${hashed ? 'b-green' : 'b-amber'}" title="${hashed ? 'One-way SHA-256 hash stored securely' : 'Pending hash migration'}">${hashed ? 'Encrypted (SHA-256)' : 'Legacy (Unencrypted)'}</span></td>
             <td class="center"><span class="badge ${u.status === 'Active' ? 'b-green' : 'b-red'}">${esc(u.status)}</span></td>
             <td class="center muted-text">${esc(u.createdAt || '—')}</td>
             <td class="center nowrap">
@@ -3104,7 +3163,6 @@
             </td>
           </tr>`;
         }).join('');
-        document.querySelectorAll('.tog-pwd-row').forEach(b => b.onclick = () => { visiblePwdIds.has(b.dataset.id) ? visiblePwdIds.delete(b.dataset.id) : visiblePwdIds.add(b.dataset.id); renderUsers(); });
         document.querySelectorAll('.edit-usr-btn').forEach(b => b.onclick = () => openUserModal(b.dataset.id));
         document.querySelectorAll('.tog-usr-btn').forEach(b => b.onclick = () => {
           const u = state.users.find(x => x.id === b.dataset.id);
@@ -3663,7 +3721,7 @@
           <form id="user-form"><div class="modal-body">
             <div class="form-group"><label>Username *</label><input name="username" class="form-input" required value="${esc(ex?.username || '')}" ${isSelf ? 'readonly' : ''} /></div>
             <div class="form-group"><label>Full Name</label><input name="fullName" class="form-input" value="${esc(ex?.fullName || '')}" /></div>
-            <div class="form-group"><label>Password *</label><input name="password" class="form-input" required value="${esc(ex?.password || '')}" /></div>
+            <div class="form-group"><label>${ex ? 'Reset Password (Optional)' : 'Password *'}</label><input name="password" type="password" class="form-input" ${ex ? 'placeholder="Leave blank to keep current password"' : 'required placeholder="Enter password"'} /></div>
             <div class="form-group"><label>Role</label><select name="role" class="form-input" ${isSelf ? 'disabled' : ''}>
               <option value="user" ${ex?.role === 'user' ? 'selected' : ''}>Research User</option>
               <option value="admin" ${ex?.role === 'admin' ? 'selected' : ''}>Admin</option>
@@ -3675,16 +3733,21 @@
             <div id="user-form-err" class="error-banner hidden"></div>
           </div><div class="modal-footer"><button type="button" id="m-cancel" class="btn btn-outline">Cancel</button><button type="submit" class="btn btn-primary">Save User</button></div></form></div>`;
         r.classList.remove('hidden'); document.getElementById('m-cancel').onclick = closeModal;
-        document.getElementById('user-form').onsubmit = e => {
+        document.getElementById('user-form').onsubmit = async e => {
           e.preventDefault(); const fd = new FormData(e.target);
-          const uname = String(fd.get('username')).trim().toLowerCase(), pwd = String(fd.get('password')).trim();
+          const uname = String(fd.get('username')).trim().toLowerCase();
+          const rawPwd = String(fd.get('password') || '').trim();
           const errEl = document.getElementById('user-form-err');
           if (state.users.some(u => u.username.toLowerCase() === uname && (!ex || u.id !== ex.id))) {
             errEl.textContent = 'Username already exists.'; errEl.classList.remove('hidden'); return;
           }
-          const rec = { id: ex ? ex.id : 'u' + Date.now(), username: uname, fullName: String(fd.get('fullName')).trim(), password: pwd, role: isSelf ? ex.role : String(fd.get('role')), status: isSelf ? ex.status : String(fd.get('status')), createdAt: ex?.createdAt || '24-Dec-2026' };
+          if (!ex && !rawPwd) {
+            errEl.textContent = 'Password is required for new users.'; errEl.classList.remove('hidden'); return;
+          }
+          const finalPwd = rawPwd ? await hashPassword(rawPwd) : (ex ? ex.password : '');
+          const rec = { id: ex ? ex.id : 'u' + Date.now(), username: uname, fullName: String(fd.get('fullName')).trim(), password: finalPwd, role: isSelf ? ex.role : String(fd.get('role')), status: isSelf ? ex.status : String(fd.get('status')), createdAt: ex?.createdAt || '24-Dec-2026' };
           if (ex) Object.assign(ex, rec); else state.users.push(rec);
-          saveState(); closeModal(); renderUsers(); showToast('User saved');
+          saveState(); closeModal(); renderUsers(); showToast('User saved (SHA-256 encrypted)');
         };
       }
 
@@ -3874,7 +3937,15 @@
         } catch (syncErr) {}
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Sign In'; }
         const usersList = Array.isArray(state.users) ? state.users : [];
-        let match = usersList.find(a => String(a.username || '').trim().toLowerCase() === u && String(a.password || '').trim() === p);
+        const enteredHash = await hashPassword(p);
+        let match = usersList.find(a =>
+          String(a.username || '').trim().toLowerCase() === u &&
+          (a.password === enteredHash || (!isHashed(a.password) && String(a.password || '').trim() === p))
+        );
+        if (match && !isHashed(match.password)) {
+          match.password = enteredHash;
+          saveState(state, false);
+        }
         if (!match && u === 'admin' && p === 'admin123') match = { username: 'admin', role: 'admin', status: 'Active' };
         if (!match && u === 'user' && p === 'user123') match = { username: 'user', role: 'user', status: 'Active' };
         if (!match) { err.textContent = 'Invalid username or password.'; err.classList.remove('hidden'); return; }
@@ -3991,6 +4062,7 @@
 
       // ==================== STARTUP ====================
       applyTheme(safeGet('localStorage', THEME_KEY) || 'quantum');
+      migratePasswordsToHash();
       try {
         const rawSess = safeGet('sessionStorage', SESSION_KEY);
         if (rawSess) {
