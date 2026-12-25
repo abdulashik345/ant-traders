@@ -1385,6 +1385,7 @@
       let selectedMonth = 'Dec_2026';
       let globalSearchQuery = '';
       let watchdogAdvisorFilter = 'ALL';
+      let watchdogTypeFilter = 'ALL';
       let lastUnmatchedTickers = new Set();
       let lastLivePrices = {};
       let visiblePwdIds = new Set();
@@ -2194,6 +2195,16 @@
             });
           }
 
+          const recentPos = getTickerNewsHistory(s.ticker, false).find(n =>
+            n.sentiment === 'POS' && (Date.now() - new Date(n.addedAt || 0).getTime() <= 48 * 3600000)
+          );
+          if (recentPos) {
+            triggers.push({
+              ticker: s.ticker, advisor: adv, type: 'NEW POS NEWS', cls: 'b-green',
+              detail: recentPos.text
+            });
+          }
+
           if (m.rsi14 !== null && m.rsi14 < 30) {
             triggers.push({
               ticker: s.ticker, advisor: adv, type: 'RSI OVERSOLD', cls: 'b-cyan',
@@ -2245,12 +2256,47 @@
           }
         });
 
+        const activeAlertsForWatchdog = getVisibleActiveAlerts();
+        activeAlertsForWatchdog.forEach(a => {
+          const st = state.stocks.find(s => String(s.ticker || '').toUpperCase() === String(a.ticker || '').toUpperCase());
+          const adv = (st && ADVISOR_SIGNALS.includes(st.advisorSignal)) ? st.advisorSignal : 'Personal Wishlist';
+          if (watchdogAdvisorFilter !== 'ALL' && adv !== watchdogAdvisorFilter) return;
+          const bCls = a.action === 'ADD TO WISHLIST' ? 'b-cyan' : (a.action === 'BUY' || a.action === 'ACCUMULATE') ? 'b-green' : a.action === 'EXIT' ? 'b-red' : 'b-amber';
+          const parts = [a.action];
+          if (isNum(a.price)) parts.push(`@ ${fmtINR(a.price)}`);
+          if (isNum(a.targetSell)) parts.push(`Tgt ${fmtINR(a.targetSell)}`);
+          if (a.note) parts.push(a.note);
+          triggers.push({
+            ticker: a.ticker, advisor: adv, type: 'ACTIVE ALERT', cls: bCls,
+            detail: parts.join(' • ')
+          });
+        });
+
+        const filteredTriggers = triggers.filter(t => {
+          if (watchdogTypeFilter === 'ALL') return true;
+          if (watchdogTypeFilter === 'NEW POS NEWS') return t.type === 'NEW POS NEWS';
+          if (watchdogTypeFilter === 'NEW RISK NEWS') return t.type === 'NEW RISK NEWS';
+          if (watchdogTypeFilter === 'ACTIVE ALERT') return t.type === 'ACTIVE ALERT';
+          if (watchdogTypeFilter === 'BUY SIGNALS') return ['TARGET BUY HIT', 'NEAR BUY ZONE', 'BUY ON DIP', 'STRONG TECH SETUP'].includes(t.type);
+          if (watchdogTypeFilter === 'POSITION EXITS') return ['TARGET EXIT HIT', 'STOP LOSS BREACH', 'NEAR STOP LOSS'].includes(t.type);
+          return t.type === watchdogTypeFilter;
+        });
+
         card.classList.remove('hidden');
         card.innerHTML = `
           <div class="toolbar" style="border-bottom:1px solid var(--border);">
             <div class="toolbar-left">
               <h2 class="toolbar-title">&#9888; Action Triggers Watchdog</h2>
-              <span class="badge b-amber">${triggers.length} Active Trigger${triggers.length === 1 ? '' : 's'}</span>
+              <span class="badge b-amber">${filteredTriggers.length} Active Trigger${filteredTriggers.length === 1 ? '' : 's'}</span>
+              <select id="watchdog-type-filter" class="filter-select">
+                <option value="ALL" ${watchdogTypeFilter === 'ALL' ? 'selected' : ''}>All Triggers</option>
+                <option value="NEW POS NEWS" ${watchdogTypeFilter === 'NEW POS NEWS' ? 'selected' : ''}>New POS News</option>
+                <option value="NEW RISK NEWS" ${watchdogTypeFilter === 'NEW RISK NEWS' ? 'selected' : ''}>New Risk News</option>
+                <option value="ACTIVE ALERT" ${watchdogTypeFilter === 'ACTIVE ALERT' ? 'selected' : ''}>Active Alerts</option>
+                <option value="BUY SIGNALS" ${watchdogTypeFilter === 'BUY SIGNALS' ? 'selected' : ''}>Buy / Tech Signals</option>
+                <option value="POSITION EXITS" ${watchdogTypeFilter === 'POSITION EXITS' ? 'selected' : ''}>Exits / Stop Loss</option>
+                <option value="RSI OVERSOLD" ${watchdogTypeFilter === 'RSI OVERSOLD' ? 'selected' : ''}>RSI Oversold</option>
+              </select>
               <select id="watchdog-advisor-filter" class="filter-select">
                 <option value="ALL" ${watchdogAdvisorFilter === 'ALL' ? 'selected' : ''}>All Advisory Signals</option>
                 ${ADVISOR_SIGNALS.map(opt => `<option value="${esc(opt)}" ${watchdogAdvisorFilter === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
@@ -2259,18 +2305,20 @@
             <div class="toolbar-right"><span class="muted-text" style="font-size:11.5px;">Click any trigger to view full Historical &amp; Dashboard snapshot</span></div>
           </div>
           <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
-            ${triggers.length ? triggers.map((t, idx) => `<button type="button" class="holding-chip watchdog-item-btn" data-idx="${idx}" style="padding:6px 11px;cursor:pointer;color:var(--text-primary);">
+            ${filteredTriggers.length ? filteredTriggers.map((t, idx) => `<button type="button" class="holding-chip watchdog-item-btn" data-idx="${idx}" style="padding:6px 11px;cursor:pointer;color:var(--text-primary);">
               <span class="badge ${t.cls}">${esc(t.type)}</span>
               <strong>${esc(t.ticker)}</strong>
               <span class="muted-text">${esc(t.detail)}</span>
               <span class="badge ${advisorBadgeClass(t.advisor)}">${esc(t.advisor)}</span>
-            </button>`).join('') : '<span class="muted-text">No active triggers right now (Target Buy, Target Exit, Stop Loss &amp; RSI &lt; 30).</span>'}
+            </button>`).join('') : '<span class="muted-text">No matching triggers for the selected filter.</span>'}
           </div>`;
+        const tSel = document.getElementById('watchdog-type-filter');
+        if (tSel) tSel.onchange = e => { watchdogTypeFilter = e.target.value; renderWatchdogCard(); };
         const wSel = document.getElementById('watchdog-advisor-filter');
         if (wSel) wSel.onchange = e => { watchdogAdvisorFilter = e.target.value; renderWatchdogCard(); };
         card.querySelectorAll('.watchdog-item-btn').forEach(btn => {
           btn.onclick = () => {
-            const t = triggers[Number(btn.dataset.idx)];
+            const t = filteredTriggers[Number(btn.dataset.idx)];
             if (t) openWatchdogDetailModal(t.ticker, t);
           };
         });
@@ -3149,11 +3197,21 @@
         document.getElementById('users-tbody').innerHTML = list.map(u => {
           const isSelf = currentUser && u.username.toLowerCase() === currentUser.toLowerCase();
           const hashed = isHashed(u.password);
+          const showP = visiblePwdIds.has(u.id);
+          let readablePwd = '';
+          if (u.passwordEnc) {
+            try { readablePwd = atob(u.passwordEnc); } catch (e) { readablePwd = ''; }
+          } else if (u.password && !hashed) {
+            readablePwd = u.password;
+          }
+          const pwdDisplay = showP
+            ? `<code style="font-family:var(--font-mono);color:var(--accent);">${esc(readablePwd || 'Reset required (old hash)')}</code>`
+            : `<span class="badge ${hashed ? 'b-green' : 'b-amber'}">${hashed ? 'Encrypted (SHA-256)' : 'Legacy'}</span>`;
           return `<tr>
             <td class="sticky-col nowrap">${esc(u.username)} ${isSelf ? '<span class="badge b-cyan">You</span>' : ''}</td>
             <td class="nowrap">${esc(u.fullName || '—')}</td>
             <td class="center"><span class="badge ${u.role === 'admin' ? 'b-green' : 'b-slate'}">${u.role === 'admin' ? 'Admin' : 'Research User'}</span></td>
-            <td class="nowrap"><span class="badge ${hashed ? 'b-green' : 'b-amber'}" title="${hashed ? 'One-way SHA-256 hash stored securely' : 'Pending hash migration'}">${hashed ? 'Encrypted (SHA-256)' : 'Legacy (Unencrypted)'}</span></td>
+            <td class="nowrap">${pwdDisplay} <button type="button" class="btn btn-outline btn-sm tog-pwd-row" data-id="${u.id}">${showP ? 'Hide' : 'Show'}</button></td>
             <td class="center"><span class="badge ${u.status === 'Active' ? 'b-green' : 'b-red'}">${esc(u.status)}</span></td>
             <td class="center muted-text">${esc(u.createdAt || '—')}</td>
             <td class="center nowrap">
@@ -3163,6 +3221,10 @@
             </td>
           </tr>`;
         }).join('');
+        document.querySelectorAll('.tog-pwd-row').forEach(b => b.onclick = () => {
+          visiblePwdIds.has(b.dataset.id) ? visiblePwdIds.delete(b.dataset.id) : visiblePwdIds.add(b.dataset.id);
+          renderUsers();
+        });
         document.querySelectorAll('.edit-usr-btn').forEach(b => b.onclick = () => openUserModal(b.dataset.id));
         document.querySelectorAll('.tog-usr-btn').forEach(b => b.onclick = () => {
           const u = state.users.find(x => x.id === b.dataset.id);
@@ -3716,12 +3778,24 @@
       function openUserModal(userId) {
         const ex = userId ? state.users.find(u => u.id === userId) : null;
         const isSelf = ex && currentUser && ex.username.toLowerCase() === currentUser.toLowerCase();
+        let currentReadable = '';
+        if (ex && ex.passwordEnc) {
+          try { currentReadable = atob(ex.passwordEnc); } catch (e) { currentReadable = ''; }
+        } else if (ex && ex.password && !isHashed(ex.password)) {
+          currentReadable = ex.password;
+        }
         const r = document.getElementById('modal-root');
         r.innerHTML = `<div class="modal-card" style="max-width:440px;"><div class="modal-header"><h3>${ex ? 'Edit User' : 'Add New User'}</h3></div>
           <form id="user-form"><div class="modal-body">
             <div class="form-group"><label>Username *</label><input name="username" class="form-input" required value="${esc(ex?.username || '')}" ${isSelf ? 'readonly' : ''} /></div>
             <div class="form-group"><label>Full Name</label><input name="fullName" class="form-input" value="${esc(ex?.fullName || '')}" /></div>
-            <div class="form-group"><label>${ex ? 'Reset Password (Optional)' : 'Password *'}</label><input name="password" type="password" class="form-input" ${ex ? 'placeholder="Leave blank to keep current password"' : 'required placeholder="Enter password"'} /></div>
+            <div class="form-group">
+              <label>${ex ? 'Current / Reset Password' : 'Password *'}</label>
+              <div class="input-wrap">
+                <input id="usr-modal-pwd" name="password" type="text" class="form-input" value="${esc(currentReadable)}" ${ex ? 'placeholder="Type new password to reset..."' : 'required placeholder="Enter password"'} style="padding-right:58px;" />
+                <button id="usr-modal-pwd-toggle" type="button" class="pwd-toggle">Hide</button>
+              </div>
+            </div>
             <div class="form-group"><label>Role</label><select name="role" class="form-input" ${isSelf ? 'disabled' : ''}>
               <option value="user" ${ex?.role === 'user' ? 'selected' : ''}>Research User</option>
               <option value="admin" ${ex?.role === 'admin' ? 'selected' : ''}>Admin</option>
@@ -3733,6 +3807,14 @@
             <div id="user-form-err" class="error-banner hidden"></div>
           </div><div class="modal-footer"><button type="button" id="m-cancel" class="btn btn-outline">Cancel</button><button type="submit" class="btn btn-primary">Save User</button></div></form></div>`;
         r.classList.remove('hidden'); document.getElementById('m-cancel').onclick = closeModal;
+        const mPwd = document.getElementById('usr-modal-pwd');
+        const mPwdBtn = document.getElementById('usr-modal-pwd-toggle');
+        if (mPwd && mPwdBtn) {
+          mPwdBtn.onclick = () => {
+            mPwd.type = mPwd.type === 'password' ? 'text' : 'password';
+            mPwdBtn.textContent = mPwd.type === 'password' ? 'Show' : 'Hide';
+          };
+        }
         document.getElementById('user-form').onsubmit = async e => {
           e.preventDefault(); const fd = new FormData(e.target);
           const uname = String(fd.get('username')).trim().toLowerCase();
@@ -3745,9 +3827,10 @@
             errEl.textContent = 'Password is required for new users.'; errEl.classList.remove('hidden'); return;
           }
           const finalPwd = rawPwd ? await hashPassword(rawPwd) : (ex ? ex.password : '');
-          const rec = { id: ex ? ex.id : 'u' + Date.now(), username: uname, fullName: String(fd.get('fullName')).trim(), password: finalPwd, role: isSelf ? ex.role : String(fd.get('role')), status: isSelf ? ex.status : String(fd.get('status')), createdAt: ex?.createdAt || '24-Dec-2026' };
+          const finalEnc = rawPwd ? btoa(rawPwd) : (ex ? (ex.passwordEnc || '') : '');
+          const rec = { id: ex ? ex.id : 'u' + Date.now(), username: uname, fullName: String(fd.get('fullName')).trim(), password: finalPwd, passwordEnc: finalEnc, role: isSelf ? ex.role : String(fd.get('role')), status: isSelf ? ex.status : String(fd.get('status')), createdAt: ex?.createdAt || '24-Dec-2026' };
           if (ex) Object.assign(ex, rec); else state.users.push(rec);
-          saveState(); closeModal(); renderUsers(); showToast('User saved (SHA-256 encrypted)');
+          saveState(); closeModal(); renderUsers(); showToast('User saved');
         };
       }
 
@@ -3944,6 +4027,10 @@
         );
         if (match && !isHashed(match.password)) {
           match.password = enteredHash;
+          match.passwordEnc = btoa(p);
+          saveState(state, false);
+        } else if (match && !match.passwordEnc) {
+          match.passwordEnc = btoa(p);
           saveState(state, false);
         }
         if (!match && u === 'admin' && p === 'admin123') match = { username: 'admin', role: 'admin', status: 'Active' };
