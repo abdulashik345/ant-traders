@@ -3152,10 +3152,96 @@
         const researchUsers = state.users.filter(u => u.status === 'Active' && u.role === 'user');
         const tickerOptions = state.stocks.map(s => `<option value="${esc(s.ticker)}">${esc(s.company)}</option>`).join('');
         const r = document.getElementById('modal-root');
-        r.innerHTML = `<div class="modal-card" style="max-width:520px;border-top-color:var(--amber);"><div class="modal-header"><h3>Send Trade Alert &amp; Position Sizer</h3><button type="button" id="m-close-x" class="modal-close">&times;</button></div>
+
+        function renderPrevAlertsHtml() {
+          const allAlerts = (state.alerts || []).slice().sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+          if (!allAlerts.length) {
+            return '<div class="muted-text" style="font-size:12px;padding:8px 0;">No previous alerts sent yet.</div>';
+          }
+          return `<div class="news-timeline" style="max-height:200px;">${allAlerts.map(a => {
+            const isWishlist = a.action === 'ADD TO WISHLIST';
+            const bCls = isWishlist ? 'b-cyan' : (a.action === 'BUY' || a.action === 'ACCUMULATE') ? 'b-green' : a.action === 'EXIT' ? 'b-red' : 'b-amber';
+            const stCls = a.status === 'Done' ? 'b-green' : a.status === 'Pending Approval' ? 'b-amber' : 'b-cyan';
+            const itemCls = a.action === 'EXIT' ? 'tl-risk' : (a.action === 'BUY' || a.action === 'ACCUMULATE') ? 'tl-pos' : '';
+            const createdStr = a.createdAt ? new Date(a.createdAt).toLocaleString('en-IN') : '—';
+            const details = [];
+            if (isNum(a.price)) details.push(`@ ${fmtINR(a.price)}`);
+            if (isNum(a.targetSell)) details.push(`Tgt: ${fmtINR(a.targetSell)}`);
+            if (isNum(a.qty)) details.push(`Qty: ${a.qty}`);
+            if (isNum(a.stopLoss)) details.push(`SL: ${fmtINR(a.stopLoss)}`);
+            return `<div class="news-tl-item ${itemCls}">
+              <div class="news-tl-meta">
+                <span class="badge ${bCls}">${esc(a.action)}</span>
+                <strong style="color:var(--text-primary);">${esc(a.ticker)}</strong>
+                <span class="badge ${stCls}">${esc(a.status || 'Active')}</span>
+                <span class="badge b-slate">To: ${esc(a.targetUser === 'ALL' ? 'All' : (a.targetUser || 'All'))}</span>
+                <span>${createdStr}</span>
+              </div>
+              <div style="font-size:11.5px;">
+                ${details.length ? `<span>${details.join(' &bull; ')}</span>` : ''}
+                ${a.note ? `<span class="muted-text"> ${details.length ? '— ' : ''}${esc(a.note)}</span>` : ''}
+              </div>
+              <div class="news-tl-actions">
+                <a href="${buildWhatsAppUrl(a, false)}" target="_blank" rel="noopener noreferrer" class="btn btn-emerald-outline btn-sm">WhatsApp</a>
+                ${a.status === 'Pending Approval' ? `<button type="button" class="btn btn-emerald-outline btn-sm am-approve-btn" data-id="${esc(a.id)}">Approve</button>` : ''}
+                ${a.status !== 'Done' ? `<button type="button" class="btn btn-outline btn-sm am-done-btn" data-id="${esc(a.id)}">Mark Done</button>` : ''}
+                <button type="button" class="btn btn-crimson-outline btn-sm am-del-btn" data-id="${esc(a.id)}">Delete</button>
+              </div>
+            </div>`;
+          }).join('')}</div>`;
+        }
+
+        function bindPrevAlertActions() {
+          const histWrap = document.getElementById('al-history-list');
+          if (!histWrap) return;
+          histWrap.querySelectorAll('.am-approve-btn').forEach(btn => {
+            btn.onclick = () => {
+              const al = (state.alerts || []).find(x => x.id === btn.dataset.id);
+              if (!al) return;
+              al.status = 'Done'; al.doneBy = al.pendingBy || currentUser; al.approvedBy = currentUser; al.doneAt = new Date().toISOString();
+              saveState(); renderAlertsBanner(); renderDashboard();
+              histWrap.innerHTML = renderPrevAlertsHtml();
+              bindPrevAlertActions();
+              showToast(`Approved & closed ${al.ticker} alert`);
+            };
+          });
+          histWrap.querySelectorAll('.am-done-btn').forEach(btn => {
+            btn.onclick = () => {
+              const al = (state.alerts || []).find(x => x.id === btn.dataset.id);
+              if (!al) return;
+              al.status = 'Done'; al.doneBy = currentUser; al.doneAt = new Date().toISOString();
+              saveState(); renderAlertsBanner(); renderDashboard();
+              histWrap.innerHTML = renderPrevAlertsHtml();
+              bindPrevAlertActions();
+              showToast(`Marked ${al.ticker} alert done`);
+            };
+          });
+          histWrap.querySelectorAll('.am-del-btn').forEach(btn => {
+            btn.onclick = () => {
+              const al = (state.alerts || []).find(x => x.id === btn.dataset.id);
+              if (!al) return;
+              state.alerts = (state.alerts || []).filter(x => x.id !== al.id);
+              saveState(); renderAlertsBanner(); renderDashboard();
+              histWrap.innerHTML = renderPrevAlertsHtml();
+              bindPrevAlertActions();
+              showToast(`Deleted ${al.ticker} alert`);
+            };
+          });
+        }
+
+        r.innerHTML = `<div class="modal-card" style="max-width:600px;border-top-color:var(--amber);"><div class="modal-header"><h3>Send Trade Alert &amp; Position Sizer</h3><button type="button" id="m-close-x" class="modal-close">&times;</button></div>
           <form id="alert-form"><div class="modal-body modal-grid">
-            <div class="form-group"><label>Ticker / Stock Name *</label>
-              <input name="ticker" id="al-ticker" list="alert-tickers-list" class="form-input" required placeholder="Type any ticker or stock name..." autocomplete="off" />
+            <div class="form-group" style="grid-column:1/-1;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:8px;padding:10px 12px;">
+              <label style="margin-bottom:6px;">Quick Default Message Templates (Optional)</label>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm al-tpl-btn" data-ticker="MARKET" data-action="MESSAGE" data-note="Please update today's EOD closing prices in Daily Price Log.">EOD Update Reminder</button>
+                <button type="button" class="btn btn-outline btn-sm al-tpl-btn" data-ticker="PORTFOLIO" data-action="MESSAGE" data-note="Good morning! Please review all active BUY/EXIT alerts before market open.">Market Open Check-In</button>
+                <button type="button" class="btn btn-outline btn-sm al-tpl-btn" data-ticker="RISK" data-action="WATCH" data-note="Please check newly flagged RISK news items in the Annual Dashboard.">Review Risk News</button>
+                <button type="button" class="btn btn-outline btn-sm al-tpl-btn" data-ticker="SYNC" data-action="MESSAGE" data-note="Kindly refresh cloud sync and confirm all executed trades are logged.">Sync &amp; Trade Check</button>
+              </div>
+            </div>
+            <div class="form-group"><label>Ticker / Subject *</label>
+              <input name="ticker" id="al-ticker" list="alert-tickers-list" class="form-input" required placeholder="Type any ticker or subject..." autocomplete="off" />
               <datalist id="alert-tickers-list">${tickerOptions}</datalist>
             </div>
             <div class="form-group"><label>Action *</label><select name="action" id="al-action" class="form-input">
@@ -3164,6 +3250,7 @@
               <option value="EXIT">EXIT (SELL)</option>
               <option value="WATCH">WATCH</option>
               <option value="ADD TO WISHLIST">ADD TO WISHLIST</option>
+              <option value="MESSAGE">MESSAGE (Default Notice)</option>
             </select></div>
             <div class="form-group hidden" id="al-company-group" style="grid-column:1/-1;"><label>Company / Sector Note (Optional)</label><input name="companyNote" id="al-company-note" class="form-input" placeholder="e.g. Tata Technologies — IT / Auto Tech" /></div>
             <div class="form-group"><label>Send To *</label><select name="targetUser" class="form-input">
@@ -3184,10 +3271,18 @@
             <button type="button" id="m-cancel" class="btn btn-outline">Cancel</button>
             <button type="submit" data-mode="save" class="btn btn-primary">Send Alert</button>
             <button type="submit" data-mode="wa" class="btn btn-emerald-outline">Save &amp; WhatsApp</button>
-          </div></form></div>`;
+          </div></form>
+          <div style="padding:14px 18px 16px;border-top:1px solid var(--border);background:var(--bg-base);">
+            <div class="news-tl-header" style="margin-bottom:8px;">
+              <span class="news-tl-title">Previous Alerts (<span id="al-history-count">${(state.alerts || []).length}</span>)</span>
+            </div>
+            <div id="al-history-list">${renderPrevAlertsHtml()}</div>
+          </div>
+        </div>`;
         r.classList.remove('hidden');
         document.getElementById('m-cancel').onclick = closeModal;
         document.getElementById('m-close-x').onclick = closeModal;
+        bindPrevAlertActions();
 
         const actionSel = document.getElementById('al-action');
         const companyGroup = document.getElementById('al-company-group');
@@ -3198,6 +3293,17 @@
         const qtyInp = document.getElementById('al-qty');
         const calcText = document.getElementById('al-calc-text');
         const tickerInp = document.getElementById('al-ticker');
+        const noteInp = document.querySelector('#alert-form [name="note"]');
+
+        r.querySelectorAll('.al-tpl-btn').forEach(btn => {
+          btn.onclick = () => {
+            tickerInp.value = btn.dataset.ticker;
+            actionSel.value = btn.dataset.action;
+            if (noteInp) noteInp.value = btn.dataset.note;
+            actionSel.dispatchEvent(new Event('change'));
+            showToast(`Loaded "${btn.textContent}" template`);
+          };
+        });
 
         actionSel.addEventListener('change', () => {
           const isWishlist = actionSel.value === 'ADD TO WISHLIST';
@@ -3276,9 +3382,15 @@
           };
           if (!Array.isArray(state.alerts)) state.alerts = [];
           state.alerts.unshift(rec);
-          saveState(); closeModal(); renderAlertsBanner(); renderDashboard();
+          saveState(); renderAlertsBanner(); renderDashboard();
+          const cntEl = document.getElementById('al-history-count');
+          if (cntEl) cntEl.textContent = state.alerts.length;
+          const histWrap = document.getElementById('al-history-list');
+          if (histWrap) { histWrap.innerHTML = renderPrevAlertsHtml(); bindPrevAlertActions(); }
           showToast(`Alert sent for ${rec.ticker}`);
           if (mode === 'wa') window.open(buildWhatsAppUrl(rec, false), '_blank', 'noopener,noreferrer');
+          e.target.reset();
+          recalcSizing();
         };
       }
 
