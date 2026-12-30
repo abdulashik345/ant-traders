@@ -900,6 +900,7 @@
           <button id="btn-top-live" type="button" class="btn btn-primary btn-sm" title="Fetch Real-Time NSE Prices from Upstox">⚡ Live Prices</button>
           <span class="topbar-divider"></span>
           <button id="btn-send-alert" type="button" class="btn btn-amber-outline btn-sm admin-only">+ Send Alert</button>
+          <button id="btn-top-backup" type="button" class="btn btn-cyan-outline btn-sm" title="Download Backup (.json)">Backup (.json)</button>
           <button id="btn-full-xlsx" type="button" class="btn btn-emerald-outline btn-sm">Full Workbook (.xlsx)</button>
           <button id="btn-reset-data" type="button" class="btn btn-outline btn-sm hidden">Reset Sample Data</button>
         </div>
@@ -916,6 +917,7 @@
           <button class="tab-btn" data-tab="reference">Historical Reference</button>
           <button class="tab-btn" data-tab="monthly">Daily Price Log</button>
           <button class="tab-btn" data-tab="positions">Executed Positions</button>
+          <button class="tab-btn" data-tab="notes">Watch Notes</button>
           <button class="tab-btn" data-tab="ipo">IPO Tracker</button>
           <button class="tab-btn admin-only" data-tab="users">User Management</button>
         </div>
@@ -929,12 +931,13 @@
       <!-- TAB 1: ANNUAL DASHBOARD -->
       <section id="tab-dashboard" class="tab-panel">
         <div id="dash-exec-banner" class="exec-banner"></div>
-        <div id="dash-watchdog-card" class="panel hidden" style="border-left: 4px solid var(--amber);"></div>
+        <div id="dash-pinned-notes" class="panel hidden" style="border-left: 4px solid var(--accent);"></div>
         <div id="dash-portfolio-wrap">
           <div id="dash-port-kpis" class="kpi-grid"></div>
           <div id="dash-holdings-strip" class="holdings-strip"></div>
         </div>
         <div id="dash-kpis" class="kpi-grid"></div>
+        <div id="dash-watchdog-card" class="panel hidden" style="border-left: 4px solid var(--amber);"></div>
         <div class="panel">
           <div class="toolbar">
             <div class="toolbar-left" style="flex:1 1 auto;min-width:0;">
@@ -951,6 +954,23 @@
                 <option value="ALL">All Advisor Signals</option>
                 <option value="Personal Wishlist">Personal Wishlist</option>
                 <option value="Liquide Advisor">Liquide Advisor</option>
+                <option value="Others">Others</option>
+              </select>
+              <select id="dash-screener" class="filter-select">
+                <option value="ALL">All Screeners</option>
+                <option value="None">None / Unassigned</option>
+                <option value="Breakout">Breakout</option>
+                <option value="Possible Breakout">Possible Breakout</option>
+                <option value="Monopoly Stock">Monopoly Stock</option>
+                <option value="Value Investing">Value Investing</option>
+                <option value="Multibagger Buzz">Multibagger Buzz</option>
+                <option value="Recent Down">Recent Down</option>
+                <option value="Turnaround Play">Turnaround Play</option>
+                <option value="High Dividend">High Dividend</option>
+                <option value="Momentum Leader">Momentum Leader</option>
+                <option value="Quality Compounder">Quality Compounder</option>
+                <option value="Sector Leader">Sector Leader</option>
+                <option value="Swing Setup">Swing Setup</option>
                 <option value="Others">Others</option>
               </select>
               <select id="dash-delivery" class="filter-select">
@@ -985,6 +1005,11 @@
                 <option value="LOW">Low Vol (&lt;2%)</option>
                 <option value="MED">Medium Vol (2–4%)</option>
                 <option value="HIGH">High Vol (&gt;4%)</option>
+              </select>
+              <select id="dash-day-sort" class="filter-select">
+                <option value="DEFAULT">Sort: Default Order</option>
+                <option value="DESC">Day %: High → Low (Desc)</option>
+                <option value="ASC">Day %: Low → High (Asc)</option>
               </select>
             </div>
             <div class="toolbar-right" style="margin-left:auto;flex-shrink:0;align-self:flex-start;">
@@ -1023,7 +1048,7 @@
                   <th class="num">52W High (₹)</th><th class="num">52W Low (₹)</th><th class="num">50-DMA (₹)</th><th class="num">200-DMA (₹)</th>
                   <th class="num">Latest Close (₹)</th><th class="num">3M Low (₹)</th><th class="num">6M Low (₹)</th>
                   <th class="num">% Off 52W High</th><th class="num">52W Range Meter</th>
-                  <th class="center">Historical Signal</th><th class="center">Advisor Signal</th><th>Notes</th><th class="center">Actions</th>
+                  <th class="center">Historical Signal</th><th class="center">Advisor Signal</th><th class="center">Screener</th><th>Notes</th><th class="center">Actions</th>
                 </tr>
               </thead>
               <tbody id="ref-tbody"></tbody>
@@ -1110,7 +1135,68 @@
         </div>
       </section>
 
-      <!-- TAB 6: USER MANAGEMENT & SAFETY (ADMIN ONLY) -->
+      <!-- TAB 6: SHARED WATCH NOTES (ADMIN & RESEARCH USERS) -->
+      <section id="tab-notes" class="tab-panel hidden">
+        <div id="notes-kpis" class="kpi-grid"></div>
+        <div class="panel" style="padding:14px 16px;">
+          <form id="watch-note-form" class="news-composer-card" style="margin-bottom:0;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+              <input id="wn-ticker" list="wn-tickers-list" class="form-input" style="max-width:190px;" placeholder="Ticker (optional)" autocomplete="off" />
+              <datalist id="wn-tickers-list"></datalist>
+              <select id="wn-category" class="filter-select" style="padding:9px 10px;">
+                <option value="Watch View">Watch View</option>
+                <option value="Breakout Idea">Breakout Idea</option>
+                <option value="Risk Watch">Risk Watch</option>
+                <option value="Earnings">Earnings</option>
+                <option value="Macro">Macro</option>
+                <option value="Task">Task</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;margin-left:auto;">
+                <input id="wn-pinned" type="checkbox" /> Pin to top
+              </label>
+            </div>
+            <div class="news-url-row" style="margin-top:0;">
+              <input id="wn-text" class="form-input" required placeholder="Share your market view, stock watch note, or follow-up..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary" style="padding:9px 18px;">Post Note</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <h2 class="toolbar-title">Shared Watch Notes Board</h2>
+              <select id="wn-author-filter" class="filter-select">
+                <option value="ALL">All Authors</option>
+                <option value="admin">Admin Notes</option>
+                <option value="user">Researcher Notes</option>
+              </select>
+              <select id="wn-status-filter" class="filter-select">
+                <option value="ALL">All Status</option>
+                <option value="Open">Open</option>
+                <option value="Done">Done</option>
+                <option value="PINNED">Pinned Only</option>
+              </select>
+              <select id="wn-cat-filter" class="filter-select">
+                <option value="ALL">All Categories</option>
+                <option value="Watch View">Watch View</option>
+                <option value="Breakout Idea">Breakout Idea</option>
+                <option value="Risk Watch">Risk Watch</option>
+                <option value="Earnings">Earnings</option>
+                <option value="Macro">Macro</option>
+                <option value="Task">Task</option>
+              </select>
+            </div>
+            <div class="toolbar-right">
+              <button id="exp-notes-csv" type="button" class="btn btn-outline btn-sm">Export CSV</button>
+              <button id="exp-notes-xlsx" type="button" class="btn btn-emerald-outline btn-sm">Export XLSX</button>
+            </div>
+          </div>
+          <div id="watch-notes-list" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 7: USER MANAGEMENT & SAFETY (ADMIN ONLY) -->
       <section id="tab-users" class="tab-panel hidden">
         <!-- Cloud Backup & Safety Bar -->
         <div class="exec-banner" style="border-left-color: var(--emerald);">
@@ -1279,6 +1365,30 @@
         return 'b-amber';
       }
 
+      const SCREENER_OPTIONS = [
+        'None',
+        'Breakout',
+        'Possible Breakout',
+        'Monopoly Stock',
+        'Value Investing',
+        'Multibagger Buzz',
+        'Recent Down',
+        'Turnaround Play',
+        'High Dividend',
+        'Momentum Leader',
+        'Quality Compounder',
+        'Sector Leader',
+        'Swing Setup',
+        'Others'
+      ];
+      function screenerBadgeClass(scr) {
+        if (['Breakout', 'Multibagger Buzz', 'Momentum Leader', 'Quality Compounder'].includes(scr)) return 'b-green';
+        if (['Possible Breakout', 'Monopoly Stock', 'Sector Leader', 'Swing Setup'].includes(scr)) return 'b-cyan';
+        if (['Recent Down'].includes(scr)) return 'b-red';
+        if (['Value Investing', 'Turnaround Play', 'High Dividend'].includes(scr)) return 'b-amber';
+        return 'b-slate';
+      }
+
       const STANDARD_SECTORS = [
         'Asset Management','Auto Components','Automobiles','Banking','Capital Goods',
         'Chemicals','Conglomerate','Construction & Real Estate','Consumer Durables',
@@ -1317,56 +1427,10 @@
 
       function getDefaultData() {
         return {
-          stocks: [
-            { id:'s9', ticker:'MANKIND', company:'Mankind Pharma Ltd', sector:'Healthcare & Pharma', entryDate:'18-Dec-2026', entryPrice:2790, targetBuy:2796, high52:2862.05, low52:1909.9, dma50:null, dma200:2450, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s10', ticker:'CPPLUS', company:'Aditya Infotech (CP Plus)', sector:'Electronics & EMS', entryDate:'18-Dec-2026', entryPrice:4342, targetBuy:4435, high52:4682.25, low52:1350, dma50:null, dma200:3200, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s11', ticker:'NRBEARING', company:'NRB Bearings Ltd', sector:'Industrials', entryDate:'18-Dec-2026', entryPrice:514, targetBuy:517, high52:560, low52:213.1, dma50:null, dma200:420, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s12', ticker:'APOLLO', company:'Apollo Micro Systems', sector:'Defence & Aerospace', entryDate:'18-Dec-2026', entryPrice:417, targetBuy:462, high52:479, low52:415.8, dma50:null, dma200:440, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s13', ticker:'CUB', company:'City Union Bank', sector:'Banking', entryDate:'18-Dec-2026', entryPrice:191, targetBuy:null, high52:253.85, low52:188.1, dma50:null, dma200:205, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s14', ticker:'WAAREE ENERGIE', company:'Waaree Energies Ltd', sector:'Energy & Renewables', entryDate:'18-Dec-2026', entryPrice:1997, targetBuy:null, high52:3556, low52:1996, dma50:null, dma200:2400, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s15', ticker:'ADANI ENTERPRICES', company:'Adani Enterprises Ltd', sector:'Conglomerate', entryDate:'18-Dec-2026', entryPrice:2265, targetBuy:null, high52:3245, low52:1753.45, dma50:null, dma200:2550, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s16', ticker:'BLUE STAR', company:'Blue Star Ltd', sector:'Consumer Durables', entryDate:'18-Dec-2026', entryPrice:1691, targetBuy:null, high52:2029, low52:1432, dma50:null, dma200:1720, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s17', ticker:'DR.REDDYS LAB', company:"Dr. Reddy's Laboratories", sector:'Healthcare & Pharma', entryDate:'18-Dec-2026', entryPrice:1314, targetBuy:null, high52:1451.85, low52:1080, dma50:null, dma200:1280, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s18', ticker:'PG ELECTRO PLAST', company:'PG Electroplast Ltd', sector:'Electronics & EMS', entryDate:'18-Dec-2026', entryPrice:538, targetBuy:null, high52:644, low52:436, dma50:null, dma200:520, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s19', ticker:'PARAS', company:'Paras Defence & Space', sector:'Defence & Aerospace', entryDate:'18-Dec-2026', entryPrice:1632, targetBuy:1645, high52:1662, low52:580, dma50:null, dma200:1200, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s20', ticker:'APAR INDUSTRIES', company:'Apar Industries Ltd', sector:'Electrical Equipment', entryDate:'18-Dec-2026', entryPrice:14300, targetBuy:null, high52:19269, low52:6800, dma50:null, dma200:11500, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s21', ticker:'SRF', company:'Srf Ltd', sector:'Chemicals', entryDate:'22-Dec-2026', entryPrice:2505, targetBuy:null, high52:3142, low52:2634, dma50:null, dma200:2585, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s22', ticker:'SWIGGY', company:'Swiggy', sector:'Online Services', entryDate:'22-Dec-2026', entryPrice:205, targetBuy:null, high52:212, low52:169, dma50:null, dma200:252, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s23', ticker:'VISHAL MEGA MART', company:'VMM', sector:'Retail', entryDate:'22-Dec-2026', entryPrice:82, targetBuy:null, high52:85, low52:76, dma50:null, dma200:107, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s24', ticker:'SUZLON ENERGY', company:'Suzol', sector:'Energy & Renewables', entryDate:'22-Dec-2026', entryPrice:30.84, targetBuy:null, high52:60, low52:30.84, dma50:null, dma200:37.2, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s25', ticker:'ATHER ENERGY', company:'Ather energy', sector:'Automobiles', entryDate:'22-Dec-2026', entryPrice:2126, targetBuy:null, high52:2188, low52:588, dma50:null, dma200:1305, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s26', ticker:'SIEMENS ENERGY', company:'Siemens Energy', sector:'Electrical Equipment', entryDate:'22-Dec-2026', entryPrice:3343, targetBuy:null, high52:3966, low52:2105, dma50:null, dma200:3207, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s27', ticker:'GAIL', company:'Gail ltd', sector:'Oil & Gas', entryDate:'22-Dec-2026', entryPrice:179, targetBuy:null, high52:204.4, low52:134.35, dma50:null, dma200:170, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s28', ticker:'HDFC AMC', company:'HDFC AMC', sector:'Asset Management', entryDate:'22-Dec-2026', entryPrice:2635, targetBuy:null, high52:2901, low52:2206, dma50:null, dma200:2560, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s29', ticker:'TUBE INVESTMENT', company:'Tube Investment', sector:'Auto Components', entryDate:'22-Dec-2026', entryPrice:1994, targetBuy:null, high52:3335, low52:1987, dma50:null, dma200:2667, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s30', ticker:'JUBLIANT FOOD', company:'Jubilant Food', sector:'Restaurants & QSR', entryDate:'22-Dec-2026', entryPrice:417, targetBuy:null, high52:575, low52:397, dma50:null, dma200:449, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s31', ticker:'LAURUS LAB', company:'Laurus Lab', sector:'Healthcare & Pharma', entryDate:'22-Dec-2026', entryPrice:2835, targetBuy:null, high52:2845.75, low52:913, dma50:null, dma200:2843, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s32', ticker:'CRISIL', company:'Crisil ltd', sector:'Financial Services', entryDate:'22-Dec-2026', entryPrice:3954, targetBuy:null, high52:4920, low52:3689, dma50:null, dma200:4260, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s33', ticker:'MINDA CORP', company:'Minda Corp', sector:'Auto Components', entryDate:'22-Dec-2026', entryPrice:823, targetBuy:null, high52:849, low52:468, dma50:null, dma200:641, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s34', ticker:'AJANTA PHARMA', company:'Ajanta Pharma', sector:'Healthcare & Pharma', entryDate:'22-Dec-2026', entryPrice:3278, targetBuy:null, high52:3796, low52:2631, dma50:null, dma200:3250, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s35', ticker:'BRITANNIA', company:'Britannia indus', sector:'FMCG & Packaged Food', entryDate:'22-Dec-2026', entryPrice:4761, targetBuy:null, high52:6269, low52:4500, dma50:null, dma200:5253, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s36', ticker:'ASTRAL LTD', company:'Astral ltd', sector:'Plastic Products', entryDate:'22-Dec-2026', entryPrice:1167, targetBuy:null, high52:1767, low52:1159, dma50:null, dma200:1455, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s37', ticker:'CAMS', company:'Cams', sector:'Financial Services', entryDate:'22-Dec-2026', entryPrice:722, targetBuy:null, high52:844.8, low52:611.7, dma50:null, dma200:734, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s38', ticker:'OIL INDIA', company:'Oil india', sector:'Oil & Gas', entryDate:'22-Dec-2026', entryPrice:414, targetBuy:null, high52:531, low52:401, dma50:null, dma200:458, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s39', ticker:'HITACHI ENERGY', company:'Power india', sector:'Electrical Equipment', entryDate:'22-Dec-2026', entryPrice:31000, targetBuy:null, high52:38800, low52:16104, dma50:null, dma200:31195, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s40', ticker:'GE VARNOVA', company:'Gevarnova', sector:'Electrical Equipment', entryDate:'22-Dec-2026', entryPrice:4137, targetBuy:null, high52:5650, low52:2525, dma50:null, dma200:4318, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s41', ticker:'OBERAI REALITY', company:'Oberai Reality', sector:'Construction & Real Estate', entryDate:'22-Dec-2026', entryPrice:1765, targetBuy:null, high52:2001, low52:1390, dma50:null, dma200:1732, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s42', ticker:'ANGEL ONE', company:'Angel One', sector:'NBFC & Broking', entryDate:'22-Dec-2026', entryPrice:378, targetBuy:null, high52:412, low52:208, dma50:null, dma200:309, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s43', ticker:'PI INDUSTRIES', company:'Pi industries', sector:'Pesticides & Agrochem', entryDate:'22-Dec-2026', entryPrice:1278, targetBuy:null, high52:3403, low52:1270, dma50:null, dma200:2490, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s44', ticker:'MANAPURAM FINAN', company:'Manapuram Finance', sector:'NBFC & Broking', entryDate:'22-Dec-2026', entryPrice:240, targetBuy:null, high52:381, low52:236, dma50:null, dma200:307, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s45', ticker:'COLGATE', company:'Colgate', sector:'Personal Care', entryDate:'22-Dec-2026', entryPrice:1622, targetBuy:null, high52:2301, low52:1565, dma50:null, dma200:1931, advisorSignal:'Personal Wishlist', notes:'' },
-            { id:'s46', ticker:'AVENUE SUPER', company:'DMART', sector:'Retail', entryDate:'22-Dec-2026', entryPrice:3458, targetBuy:null, high52:4642, low52:3104, dma50:null, dma200:3899, advisorSignal:'Personal Wishlist', notes:'' }
-          ],
-          dailyLogs: {
-            'Dec_2026__s10': { prices:{'18-Dec':4342,'21-Dec':4365,'22-Dec':4392}, news:'Strong surveillance order inflow', consider:'Yes - Positive' }
-          },
-          positions: [
-            { id:'p1', buyDate:'21.12.2026', ticker:'CPPLUS', qty:22, buyPrice:4327, targetExit:4600, status:'Holding', exitDate:'', exitPrice:null, notes:'STOP LOSS 4250 EXIT TARGET 4600' }
-          ],
-          ipos: [
-            { id:'ipo1', name:'Bharat Precision Tech', board:'Mainboard', sector:'Industrial Mfg', openDate:'23-Dec-2026', closeDate:'26-Dec-2026', listingDate:'31-Dec-2026', priceUpper:420, lotSize:35, gmp:112, totalSub:21.4, status:'Open', applied:'Yes', lotsApplied:2, allotmentStatus:'Pending', lotsAllotted:0 },
-            { id:'ipo2', name:'Deccan Green Energy', board:'SME', sector:'Renewables', openDate:'28-Dec-2026', closeDate:'30-Dec-2026', listingDate:'04-Jan-2027', priceUpper:180, lotSize:800, gmp:-12, totalSub:1.8, status:'Upcoming', applied:'No', lotsApplied:0, allotmentStatus:'Pending', lotsAllotted:0 }
-          ],
+          stocks: [],
+          dailyLogs: {},
+          positions: [],
+          ipos: [],
           users: [
             { id:'u1', username:'admin', fullName:'Administrator', password:'admin123', role:'admin', status:'Active', createdAt:'18-Dec-2026' },
             { id:'u2', username:'user', fullName:'Research User', password:'user123', role:'user', status:'Active', createdAt:'18-Dec-2026' }
@@ -1374,7 +1438,10 @@
           alerts: [],
           trash: [],
           recentStocks: [],
-          newsLog: []
+          newsLog: [],
+          watchNotes: [],
+          deletedWatchNoteIds: [],
+          deletedSeedTickers: []
         };
       }
 
@@ -1385,19 +1452,20 @@
       let selectedMonth = 'Dec_2026';
       let globalSearchQuery = '';
       let watchdogAdvisorFilter = 'ALL';
-      let watchdogTypeFilter = 'ALL';
+      let watchdogTypeFilter = 'NONE';
       let lastUnmatchedTickers = new Set();
       let lastLivePrices = {};
       let visiblePwdIds = new Set();
       let saveTimer = null;
       let lastCloudUpdatedAt = null;
 
-      function mergeUniqueStocks(existingStocks, seedStocks) {
+      function mergeUniqueStocks(existingStocks, seedStocks, deletedSeedTickers) {
         const merged = Array.isArray(existingStocks) ? [...existingStocks] : [];
         const seen = new Set(merged.map(s => String(s?.ticker || '').trim().toUpperCase()));
+        const deleted = new Set((Array.isArray(deletedSeedTickers) ? deletedSeedTickers : []).map(t => String(t || '').trim().toUpperCase()));
         (seedStocks || []).forEach(s => {
           const key = String(s?.ticker || '').trim().toUpperCase();
-          if (key && !seen.has(key)) { seen.add(key); merged.push(s); }
+          if (key && !seen.has(key) && !deleted.has(key)) { seen.add(key); merged.push(s); }
         });
         return merged;
       }
@@ -1405,7 +1473,18 @@
       function normalizeState(p) {
         const def = getDefaultData();
         if (!p || !Array.isArray(p.stocks)) return def;
-        p.stocks = mergeUniqueStocks(p.stocks, def.stocks);
+        if (!Array.isArray(p.deletedSeedTickers)) p.deletedSeedTickers = [];
+        p.deletedSeedTickers = Array.from(new Set(p.deletedSeedTickers.map(t => String(t || '').trim().toUpperCase()).filter(Boolean)));
+        if (Array.isArray(p.trash)) {
+          p.trash.forEach(t => {
+            if (t && t.type === 'Stock' && t.data && t.data.ticker) {
+              const tk = String(t.data.ticker).trim().toUpperCase();
+              if (tk && !p.deletedSeedTickers.includes(tk)) p.deletedSeedTickers.push(tk);
+            }
+          });
+        }
+        // Strictly keep only cloud/saved stocks — never re-add hardcoded default stocks
+        p.stocks = p.stocks.filter(Boolean);
         if (!p.dailyLogs || typeof p.dailyLogs !== 'object') p.dailyLogs = {};
         if (!Array.isArray(p.positions)) p.positions = [];
         if (!Array.isArray(p.ipos)) p.ipos = [];
@@ -1419,6 +1498,8 @@
         if (!Array.isArray(p.trash)) p.trash = [];
         if (!Array.isArray(p.recentStocks)) p.recentStocks = [];
         if (!Array.isArray(p.newsLog)) p.newsLog = [];
+        if (!Array.isArray(p.watchNotes)) p.watchNotes = [];
+        if (!Array.isArray(p.deletedWatchNoteIds)) p.deletedWatchNoteIds = [];
         // One-time migration from legacy dailyLogs news strings into state.newsLog
         if (!p.newsMigrated && p.dailyLogs && typeof p.dailyLogs === 'object') {
           Object.keys(p.dailyLogs).forEach(k => {
@@ -1482,7 +1563,16 @@
           if (item && item.id) map.set(item.id, item);
         });
         (Array.isArray(localArr) ? localArr : []).forEach(item => {
-          if (item && item.id) map.set(item.id, item);
+          if (!item || !item.id) return;
+          const prev = map.get(item.id);
+          if (!prev) {
+            map.set(item.id, item);
+            return;
+          }
+          const tNew = item.updatedAt ? new Date(item.updatedAt).getTime() : 0;
+          const tPrev = prev.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
+          // Keep whichever version has the newer updatedAt timestamp (default to local if tied)
+          if (tNew >= tPrev) map.set(item.id, item);
         });
         return Array.from(map.values());
       }
@@ -1538,10 +1628,22 @@
           (new Date(b.addedAt || 0).getTime()) - (new Date(a.addedAt || 0).getTime())
         );
 
+        const mergedDeletedSeeds = Array.from(new Set([
+          ...(Array.isArray(r.deletedSeedTickers) ? r.deletedSeedTickers : []),
+          ...(Array.isArray(l.deletedSeedTickers) ? l.deletedSeedTickers : [])
+        ].map(t => String(t || '').trim().toUpperCase()).filter(Boolean)));
+        const deletedSeedSet = new Set(mergedDeletedSeeds);
+
+        const mergedDeletedWatchNoteIds = Array.from(new Set([
+          ...(Array.isArray(r.deletedWatchNoteIds) ? r.deletedWatchNoteIds : []),
+          ...(Array.isArray(l.deletedWatchNoteIds) ? l.deletedWatchNoteIds : [])
+        ].filter(Boolean)));
+        const deletedWatchNoteSet = new Set(mergedDeletedWatchNoteIds);
+
         return {
           ...r,
           ...l,
-          stocks: mergeById(r.stocks, l.stocks),
+          stocks: mergeById(r.stocks, l.stocks).filter(s => !deletedSeedSet.has(String(s?.ticker || '').trim().toUpperCase())),
           dailyLogs: mergedLogs,
           positions: mergeById(r.positions, l.positions),
           ipos: mergeById(r.ipos, l.ipos),
@@ -1550,6 +1652,9 @@
           trash: mergeById(r.trash, l.trash),
           recentStocks: mergedRecent,
           newsLog: mergedNews,
+          watchNotes: mergeById(r.watchNotes, l.watchNotes).filter(n => !deletedWatchNoteSet.has(n.id)),
+          deletedWatchNoteIds: mergedDeletedWatchNoteIds,
+          deletedSeedTickers: mergedDeletedSeeds,
           newsMigrated: Boolean(r.newsMigrated || l.newsMigrated)
         };
       }
@@ -1558,17 +1663,23 @@
         setSyncStatus('busy', 'Syncing...');
         try {
           let toPush = payload;
-          if (!forceOverwrite && lastCloudUpdatedAt) {
-            const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.main&select=payload,updated_at`, { method: 'GET', headers: SB_HEADERS });
+          if (!forceOverwrite) {
+            const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.main&select=payload,updated_at`, {
+              method: 'GET',
+              headers: { ...SB_HEADERS, 'Cache-Control': 'no-cache' }
+            });
             if (checkRes.ok) {
               const rows = await checkRes.json();
               const remoteRow = rows && rows[0];
-              const remoteTs = remoteRow && remoteRow.updated_at;
-              if (remoteTs && new Date(remoteTs).getTime() > new Date(lastCloudUpdatedAt).getTime() + 1000 && remoteRow.payload) {
-                toPush = mergeStatesConflictFree(remoteRow.payload, payload);
-                state = toPush;
-                safeSet('localStorage', STORAGE_KEY, JSON.stringify(state));
-                if (currentRole) renderAll();
+              if (remoteRow && remoteRow.payload) {
+                const remoteTs = remoteRow.updated_at ? new Date(remoteRow.updated_at).getTime() : 0;
+                const localTs = lastCloudUpdatedAt ? new Date(lastCloudUpdatedAt).getTime() : 0;
+                if (!localTs || remoteTs > localTs + 1000) {
+                  toPush = mergeStatesConflictFree(remoteRow.payload, payload);
+                  state = toPush;
+                  safeSet('localStorage', STORAGE_KEY, JSON.stringify(state));
+                  if (currentRole) renderAll();
+                }
               }
             }
           }
@@ -1588,12 +1699,12 @@
         }
       }
 
-      function saveState(data, immediate) {
+      function saveState(data, immediate, forceOverwrite = false) {
         const payload = data || state;
         safeSet('localStorage', STORAGE_KEY, JSON.stringify(payload));
         clearTimeout(saveTimer);
-        if (immediate) pushStateToCloud(payload, false);
-        else { setSyncStatus('busy', 'Syncing...'); saveTimer = setTimeout(() => pushStateToCloud(payload, false), 300); }
+        if (immediate) pushStateToCloud(payload, forceOverwrite);
+        else { setSyncStatus('busy', 'Syncing...'); saveTimer = setTimeout(() => pushStateToCloud(payload, forceOverwrite), 300); }
       }
 
       async function loadStateFromCloud(silent, timeoutMs) {
@@ -1602,7 +1713,9 @@
         const timer = controller && timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
         try {
           const res = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.main&select=payload,updated_at`, {
-            method: 'GET', headers: SB_HEADERS, signal: controller ? controller.signal : undefined
+            method: 'GET',
+            headers: { ...SB_HEADERS, 'Cache-Control': 'no-cache' },
+            signal: controller ? controller.signal : undefined
           });
           if (timer) clearTimeout(timer);
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1618,10 +1731,16 @@
             if (!silent) showToast('Synced latest data from cloud');
             return true;
           } else {
-            await migratePasswordsToHash();
-            const ok = await pushStateToCloud(state, true);
-            if (ok && !silent) showToast('Cloud database initialized');
-            return ok;
+            // Only initialize cloud if Supabase explicitly returned an empty table (0 rows)
+            if (Array.isArray(rows) && rows.length === 0) {
+              await migratePasswordsToHash();
+              const ok = await pushStateToCloud(state, true);
+              if (ok && !silent) showToast('Cloud database initialized');
+              return ok;
+            }
+            setSyncStatus('offline', 'Cloud empty/invalid');
+            if (!silent) showToast('Cloud returned unexpected data');
+            return false;
           }
         } catch (e) {
           if (timer) clearTimeout(timer);
@@ -1957,22 +2076,29 @@
         let activeCount = 0, totalInv = 0, totalCurr = 0, totalUnreal = 0, totalReal = 0;
         const byTicker = {}, activeList = [];
         state.positions.forEach(p => {
-          const st = state.stocks.find(s => s.ticker === p.ticker);
+          const tk = String(p.ticker || '').trim().toUpperCase();
+          const st = state.stocks.find(s => String(s.ticker || '').trim().toUpperCase() === tk);
           const live = st ? computeMetrics(st).latest : null;
-          const inv = (isNum(p.qty) && isNum(p.buyPrice)) ? p.qty * p.buyPrice : 0;
-          const curr = (isNum(p.qty) && live !== null) ? p.qty * live : null;
+          const totalQty = isNum(p.qty) ? p.qty : 0;
           const isClosed = p.status === 'Closed';
-          const unreal = (!isClosed && curr !== null) ? curr - inv : null;
-          const real = (isNum(p.exitPrice) && isNum(p.qty)) ? (p.exitPrice - p.buyPrice) * p.qty : null;
-          if (!isClosed) {
-            activeCount++; totalInv += inv; if (curr !== null) totalCurr += curr; if (unreal !== null) totalUnreal += unreal;
-            activeList.push({ ticker: p.ticker, qty: p.qty, pnl: unreal });
+          const isPartial = p.status === 'Partial Exit';
+          const soldQty = isClosed ? totalQty : (isPartial && isNum(p.exitQty) ? Math.min(Math.max(0, p.exitQty), totalQty) : 0);
+          const heldQty = Math.max(0, totalQty - soldQty);
+          const invHeld = (heldQty > 0 && isNum(p.buyPrice)) ? heldQty * p.buyPrice : 0;
+          const currHeld = (heldQty > 0 && live !== null) ? heldQty * live : null;
+          const unreal = (heldQty > 0 && currHeld !== null) ? currHeld - invHeld : null;
+          const real = (isNum(p.exitPrice) && isNum(p.buyPrice) && (isClosed || soldQty > 0))
+            ? (p.exitPrice - p.buyPrice) * (isClosed ? totalQty : soldQty)
+            : null;
+          if (!isClosed && heldQty > 0) {
+            activeCount++; totalInv += invHeld; if (currHeld !== null) totalCurr += currHeld; if (unreal !== null) totalUnreal += unreal;
+            activeList.push({ ticker: tk, qty: heldQty, pnl: unreal });
           }
           if (real !== null) totalReal += real;
-          if (!byTicker[p.ticker]) byTicker[p.ticker] = { qty: 0, pnl: 0, hasPos: false };
-          if (!isClosed) byTicker[p.ticker].qty += (p.qty || 0);
-          byTicker[p.ticker].pnl += (unreal || 0) + (real || 0);
-          byTicker[p.ticker].hasPos = true;
+          if (!byTicker[tk]) byTicker[tk] = { qty: 0, pnl: 0, hasPos: false };
+          if (!isClosed) byTicker[tk].qty += heldQty;
+          byTicker[tk].pnl += (unreal || 0) + (real || 0);
+          byTicker[tk].hasPos = true;
         });
         return { activeCount, totalInv, totalCurr, totalUnreal, totalReal, netPnl: totalUnreal + totalReal, byTicker, activeList };
       }
@@ -2272,7 +2398,7 @@
           });
         });
 
-        const filteredTriggers = triggers.filter(t => {
+        const filteredTriggers = watchdogTypeFilter === 'NONE' ? [] : triggers.filter(t => {
           if (watchdogTypeFilter === 'ALL') return true;
           if (watchdogTypeFilter === 'NEW POS NEWS') return t.type === 'NEW POS NEWS';
           if (watchdogTypeFilter === 'NEW RISK NEWS') return t.type === 'NEW RISK NEWS';
@@ -2287,8 +2413,9 @@
           <div class="toolbar" style="border-bottom:1px solid var(--border);">
             <div class="toolbar-left">
               <h2 class="toolbar-title">&#9888; Action Triggers Watchdog</h2>
-              <span class="badge b-amber">${filteredTriggers.length} Active Trigger${filteredTriggers.length === 1 ? '' : 's'}</span>
+              <span class="badge b-amber">${watchdogTypeFilter === 'NONE' ? `${triggers.length} Available` : `${filteredTriggers.length} Active Trigger${filteredTriggers.length === 1 ? '' : 's'}`}</span>
               <select id="watchdog-type-filter" class="filter-select">
+                <option value="NONE" ${watchdogTypeFilter === 'NONE' ? 'selected' : ''}>Select Trigger Type...</option>
                 <option value="ALL" ${watchdogTypeFilter === 'ALL' ? 'selected' : ''}>All Triggers</option>
                 <option value="NEW POS NEWS" ${watchdogTypeFilter === 'NEW POS NEWS' ? 'selected' : ''}>New POS News</option>
                 <option value="NEW RISK NEWS" ${watchdogTypeFilter === 'NEW RISK NEWS' ? 'selected' : ''}>New Risk News</option>
@@ -2305,12 +2432,22 @@
             <div class="toolbar-right"><span class="muted-text" style="font-size:11.5px;">Click any trigger to view full Historical &amp; Dashboard snapshot</span></div>
           </div>
           <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
-            ${filteredTriggers.length ? filteredTriggers.map((t, idx) => `<button type="button" class="holding-chip watchdog-item-btn" data-idx="${idx}" style="padding:6px 11px;cursor:pointer;color:var(--text-primary);">
+            ${watchdogTypeFilter === 'NONE'
+              ? '<span class="muted-text">Select a trigger type from the dropdown above to view matching stocks.</span>'
+              : (filteredTriggers.length ? filteredTriggers.map((t, idx) => {
+              const stObj = state.stocks.find(x => String(x.ticker || '').toUpperCase() === String(t.ticker || '').toUpperCase());
+              const dayPct = stObj ? computeMetrics(stObj).dayChgPct : null;
+              const dayChip = isNum(dayPct)
+                ? `<span class="badge ${dayPct >= 0 ? 'b-green' : 'b-red'}" style="font-size:10px;padding:1px 6px;" title="1-Day Change">${dayPct >= 0 ? '▲' : '▼'} ${fmtPct(dayPct)}</span>`
+                : '';
+              return `<button type="button" class="holding-chip watchdog-item-btn" data-idx="${idx}" style="padding:6px 11px;cursor:pointer;color:var(--text-primary);">
               <span class="badge ${t.cls}">${esc(t.type)}</span>
               <strong>${esc(t.ticker)}</strong>
+              ${dayChip}
               <span class="muted-text">${esc(t.detail)}</span>
               <span class="badge ${advisorBadgeClass(t.advisor)}">${esc(t.advisor)}</span>
-            </button>`).join('') : '<span class="muted-text">No matching triggers for the selected filter.</span>'}
+            </button>`;
+            }).join('') : '<span class="muted-text">No matching triggers for the selected filter.</span>')}
           </div>`;
         const tSel = document.getElementById('watchdog-type-filter');
         if (tSel) tSel.onchange = e => { watchdogTypeFilter = e.target.value; renderWatchdogCard(); };
@@ -2321,6 +2458,74 @@
             const t = filteredTriggers[Number(btn.dataset.idx)];
             if (t) openWatchdogDetailModal(t.ticker, t);
           };
+        });
+      }
+
+      // ==================== RENDER: PINNED WATCH NOTES ON DASHBOARD ====================
+      function renderPinnedNotesCard() {
+        const card = document.getElementById('dash-pinned-notes');
+        if (!card) return;
+        const pinned = (state.watchNotes || [])
+          .filter(n => n && n.pinned)
+          .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
+
+        if (!pinned.length) {
+          card.classList.add('hidden');
+          card.innerHTML = '';
+          return;
+        }
+
+        card.classList.remove('hidden');
+        card.innerHTML = `
+          <div class="toolbar" style="border-bottom:1px solid var(--border);">
+            <div class="toolbar-left">
+              <h2 class="toolbar-title">&#128204; Pinned Watch Notes</h2>
+              <span class="badge b-cyan">${pinned.length} Pinned</span>
+            </div>
+            <div class="toolbar-right">
+              <button type="button" id="btn-goto-watch-notes" class="btn btn-outline btn-sm">Manage Notes &#8594;</button>
+            </div>
+          </div>
+          <div style="padding:12px 16px;display:flex;flex-direction:column;gap:8px;">
+            ${pinned.map(n => {
+              const catCls = n.category === 'Risk Watch' ? 'b-red' : n.category === 'Breakout Idea' ? 'b-green' : n.category === 'Earnings' ? 'b-amber' : 'b-cyan';
+              const roleCls = n.role === 'admin' ? 'b-green' : 'b-cyan';
+              const isDone = n.status === 'Done';
+              const ts = new Date(n.updatedAt || n.createdAt || Date.now()).toLocaleString('en-IN');
+              return `<div class="news-tl-item ${n.category === 'Risk Watch' ? 'tl-risk' : (n.category === 'Breakout Idea' ? 'tl-pos' : '')} ${isDone ? 'tl-archived' : ''}" style="padding:10px 12px;">
+                <div class="news-tl-meta" style="justify-content:space-between;">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                    <span class="badge b-amber">PINNED</span>
+                    ${n.ticker ? `<button type="button" class="badge b-cyan dpn-ticker-jump" data-ticker="${esc(n.ticker)}" style="cursor:pointer;">${esc(n.ticker)}</button>` : '<span class="badge b-slate">GENERAL</span>'}
+                    <span class="badge ${catCls}">${esc(n.category || 'Watch View')}</span>
+                    <span class="badge ${roleCls}">${n.role === 'admin' ? 'ADMIN' : 'USER'} &bull; ${esc(n.author || 'unknown')}</span>
+                    <span class="badge ${isDone ? 'b-slate' : 'b-green'}">${esc(n.status || 'Open')}</span>
+                  </div>
+                  <span class="muted-text" style="font-size:11px;">${ts}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--text-primary);margin:5px 0;white-space:pre-wrap;">${esc(n.text)}</div>
+                <div class="news-tl-actions">
+                  <button type="button" class="btn btn-amber-outline btn-sm dpn-unpin-btn" data-id="${esc(n.id)}">Unpin</button>
+                  <button type="button" class="btn btn-emerald-outline btn-sm dpn-done-btn" data-id="${esc(n.id)}">${isDone ? 'Reopen' : 'Mark Done'}</button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>`;
+
+        const gotoBtn = document.getElementById('btn-goto-watch-notes');
+        if (gotoBtn) gotoBtn.onclick = () => switchTab('notes');
+        card.querySelectorAll('.dpn-ticker-jump').forEach(b => b.onclick = () => openWatchdogDetailModal(b.dataset.ticker, null));
+        card.querySelectorAll('.dpn-unpin-btn').forEach(b => b.onclick = () => {
+          const item = (state.watchNotes || []).find(x => x.id === b.dataset.id);
+          if (!item) return;
+          item.pinned = false; item.updatedAt = new Date().toISOString();
+          saveState(); renderWatchNotes(); renderDashboard();
+        });
+        card.querySelectorAll('.dpn-done-btn').forEach(b => b.onclick = () => {
+          const item = (state.watchNotes || []).find(x => x.id === b.dataset.id);
+          if (!item) return;
+          item.status = item.status === 'Done' ? 'Open' : 'Done'; item.updatedAt = new Date().toISOString();
+          saveState(); renderWatchNotes(); renderDashboard();
         });
       }
 
@@ -2358,10 +2563,14 @@
           : '<div class="muted-text" style="font-size:12px;">No timestamped news logged yet for this ticker.</div>';
 
         const r = document.getElementById('modal-root');
+        const wdDayChip = isNum(m.dayChgPct)
+          ? `<span class="badge ${m.dayChgPct >= 0 ? 'b-green' : 'b-red'}" title="1-Day Change">${m.dayChgPct >= 0 ? '▲' : '▼'} ${fmtPct(m.dayChgPct)} (1D)</span>`
+          : '';
         r.innerHTML = `<div class="modal-card" style="max-width:740px;">
           <div class="modal-header">
             <h3 style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
               <span>${esc(s.ticker)}</span>
+              ${wdDayChip}
               <span class="muted-text" style="font-size:13px;font-weight:500;">${esc(s.company)}</span>
               ${trigger ? `<span class="badge ${trigger.cls}">${esc(trigger.type)}</span>` : ''}
             </h3>
@@ -2373,7 +2582,7 @@
             </div>` : ''}
             <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;">Historical Reference</div>
             <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));margin-bottom:14px;">
-              <div class="kpi-card"><div class="kpi-label">Picked Up Date</div><div class="kpi-value" style="font-size:14px;">${esc(s.entryDate || '—')}</div></div>
+              <div class="kpi-card kpi-accent"><div class="kpi-label">Latest Close</div><div class="kpi-value" style="font-size:14px;">${fmtINR(m.latest)}</div><div class="kpi-sub">As-Of: ${esc(m.asOfDate)}${isNum(m.dayChgPct) ? ` • <span class="${m.dayChgPct >= 0 ? 'pos-text' : 'neg-text'}">${fmtPct(m.dayChgPct)} (1D)</span>` : ''}</div></div>
               <div class="kpi-card"><div class="kpi-label">Wishlist Entry</div><div class="kpi-value" style="font-size:14px;">${fmtINR(s.entryPrice)}</div></div>
               <div class="kpi-card"><div class="kpi-label">Target Buy</div><div class="kpi-value" style="font-size:14px;">${fmtINR(s.targetBuy)}</div></div>
               <div class="kpi-card"><div class="kpi-label">Entry vs Target %</div><div class="kpi-value ${isNum(m.entryVsTargetDiffPct) ? (m.entryVsTargetDiffPct >= 0 ? 'pos-text' : 'neg-text') : ''}" style="font-size:14px;">${fmtPct(m.entryVsTargetDiffPct)}</div></div>
@@ -2666,6 +2875,7 @@
       // ==================== RENDER: ANNUAL DASHBOARD ====================
       function renderDashboard() {
         renderWatchdogCard();
+        renderPinnedNotesCard();
         const secSel = document.getElementById('dash-sector');
         const prevSec = secSel.value || 'ALL';
         const sectors = Array.from(new Set(state.stocks.map(s => s.sector).filter(Boolean))).sort();
@@ -2675,18 +2885,28 @@
         const filterMode = document.getElementById('dash-filter').value;
         const sectorFilter = secSel.value;
         const advisorFilter = document.getElementById('dash-advisor').value;
+        const screenerFilter = document.getElementById('dash-screener') ? document.getElementById('dash-screener').value : 'ALL';
         const deliveryFilter = document.getElementById('dash-delivery').value;
         const scoreFilter = document.getElementById('dash-score') ? document.getElementById('dash-score').value : 'ALL';
         const momentumFilter = document.getElementById('dash-momentum') ? document.getElementById('dash-momentum').value : 'ALL';
         const volFilter = document.getElementById('dash-volatility') ? document.getElementById('dash-volatility').value : 'ALL';
+        const daySort = document.getElementById('dash-day-sort') ? document.getElementById('dash-day-sort').value : 'DEFAULT';
         const q = globalSearchQuery.toLowerCase();
 
         const computed = state.stocks.map(s => ({ stock: s, m: computeMetrics(s) }));
-        const inBuy = computed.filter(x => x.m.deliveryFlag === 'IN BUY ZONE' || x.m.deliveryFlag === 'STRONG BUY' || x.m.deliveryFlag === 'ACCUMULATE').length;
+        const inBuy = computed.filter(x => x.m.deliveryFlag === 'IN BUY ZONE' || x.m.deliveryFlag === 'STRONG BUY' || x.m.deliveryFlag === 'ACCUMULATE' || x.m.deliveryFlag === 'BUY ON DIP').length;
+        const buyOnDipCnt = computed.filter(x => x.m.deliveryFlag === 'BUY ON DIP').length;
         const nearLow = computed.filter(x => x.m.histSignal === 'NEAR 52W LOW').length;
         const riskCnt = computed.filter(x => x.m.activeNews && x.m.activeNews.tag === 'RISK').length;
+        const posNewsCnt = state.stocks.filter(s => getTickerNewsHistory(s.ticker, false).some(n => n.sentiment === 'POS' && (Date.now() - new Date(n.addedAt || 0).getTime() <= 48 * 3600000))).length;
         const latestAsOf = computed.map(x => x.m.asOfDate).find(d => d && d !== '—') || '—';
-        const latestPicked = state.stocks.length ? (state.stocks[state.stocks.length - 1].entryDate || '—') : '—';
+        const parsePickedDate = d => {
+          if (!d || typeof d !== 'string') return 0;
+          const t = Date.parse(d.replace(/-/g, ' '));
+          return isNaN(t) ? 0 : t;
+        };
+        const newestStock = state.stocks.reduce((best, s) => parsePickedDate(s.entryDate) > parsePickedDate(best?.entryDate) ? s : best, null);
+        const latestPicked = newestStock ? (newestStock.entryDate || '—') : '—';
         const port = computePortfolioSummary();
         const activeAlertTickers = new Set(getVisibleActiveAlerts().map(a => String(a.ticker || '').toUpperCase()));
 
@@ -2719,9 +2939,10 @@
 
         document.getElementById('dash-kpis').innerHTML = `
           <div class="kpi-card kpi-accent"><div class="kpi-label">Total Wishlist Stocks</div><div class="kpi-value">${computed.length}</div><div class="kpi-sub">Active tracked tickers</div></div>
-          <div class="kpi-card kpi-green"><div class="kpi-label">In Buy Zone</div><div class="kpi-value pos-text">${inBuy}</div><div class="kpi-sub">At or below Target Buy</div></div>
+          <div class="kpi-card kpi-green"><div class="kpi-label">In Buy Zone / Dip</div><div class="kpi-value pos-text">${inBuy}</div><div class="kpi-sub">Target Hit + ${buyOnDipCnt} Buy on Dip</div></div>
           <div class="kpi-card kpi-amber"><div class="kpi-label">Near 52W Low</div><div class="kpi-value" style="color:var(--amber);">${nearLow}</div><div class="kpi-sub">Bottom 25% of 52W range</div></div>
           <div class="kpi-card kpi-red"><div class="kpi-label">Active Risk Alerts</div><div class="kpi-value neg-text">${riskCnt}</div><div class="kpi-sub">Flagged [RISK] news</div></div>
+          <div class="kpi-card kpi-green"><div class="kpi-label">New POS News (48h)</div><div class="kpi-value pos-text">${posNewsCnt}</div><div class="kpi-sub">Positive catalysts logged</div></div>
           <div class="kpi-card"><div class="kpi-label">Latest Data / Picked Up</div><div class="kpi-value" style="font-size:16px;">${esc(latestAsOf)}</div><div class="kpi-sub">Picked Up: ${esc(latestPicked)}</div></div>`;
 
         document.getElementById('dash-thead').innerHTML = `<tr>
@@ -2735,7 +2956,7 @@
           <th class="num">EMA 20 / 50</th><th class="center">MACD</th><th class="num">ATR (14)</th><th class="center">BB %B</th>
           <th class="center">RSI (14)</th><th class="center">MA Cross</th>
           <th class="center">Historical Signal</th><th class="center">Tech Score</th><th class="center">Delivery Action</th>
-          <th>Active News</th><th class="center">Advisor Signal</th><th>Notes / Thesis</th>
+          <th>Active News</th><th class="center">Advisor Signal</th><th class="center">Screener</th><th>Notes / Thesis</th>
         </tr>`;
 
         const isAdmin = currentRole === 'admin';
@@ -2744,6 +2965,8 @@
           const okSec = sectorFilter === 'ALL' || stock.sector === sectorFilter;
           const adv = ADVISOR_SIGNALS.includes(stock.advisorSignal) ? stock.advisorSignal : 'Personal Wishlist';
           const okAdv = advisorFilter === 'ALL' || adv === advisorFilter;
+          const scr = SCREENER_OPTIONS.includes(stock.screener) ? stock.screener : 'None';
+          const okScr = screenerFilter === 'ALL' || scr === screenerFilter;
           const okDeliv = deliveryFilter === 'ALL' || m.deliveryFlag === deliveryFilter;
           const okScore = scoreFilter === 'ALL'
             || (scoreFilter === 'HIGH' && m.techScore >= 70)
@@ -2762,8 +2985,19 @@
             || (volFilter === 'MED' && isNum(m.atr14Pct) && m.atr14Pct >= 0.02 && m.atr14Pct <= 0.04)
             || (volFilter === 'HIGH' && isNum(m.atr14Pct) && m.atr14Pct > 0.04);
           const okMode = filterMode === 'ALL' || (filterMode === 'HELD' && port.byTicker[stock.ticker] && port.byTicker[stock.ticker].qty > 0) || (filterMode === 'IN BUY ZONE' && (m.deliveryFlag === 'STRONG BUY' || m.deliveryFlag === 'ACCUMULATE' || m.deliveryFlag === 'BUY ON DIP' || m.deliveryFlag === 'IN BUY ZONE')) || (filterMode === 'NEAR 52W LOW' && m.histSignal === 'NEAR 52W LOW') || (filterMode === 'ACTIVE NEWS' && m.activeNews !== null);
-          return okText && okSec && okAdv && okDeliv && okScore && okMom && okVol && okMode;
+          return okText && okSec && okAdv && okScr && okDeliv && okScore && okMom && okVol && okMode;
         });
+
+        if (daySort === 'DESC' || daySort === 'ASC') {
+          filtered.sort((a, b) => {
+            const av = isNum(a.m.dayChgPct) ? a.m.dayChgPct : null;
+            const bv = isNum(b.m.dayChgPct) ? b.m.dayChgPct : null;
+            if (av === null && bv === null) return 0;
+            if (av === null) return 1;
+            if (bv === null) return -1;
+            return daySort === 'DESC' ? (bv - av) : (av - bv);
+          });
+        }
 
         document.getElementById('dash-tbody').innerHTML = filtered.map(({ stock, m }) => {
           const isNewRisk = Boolean(m.activeNews && m.activeNews.isNewRisk);
@@ -2775,6 +3009,8 @@
           const histCls = m.histSignal === 'NEAR 52W LOW' ? 'b-green' : m.histSignal === 'BELOW 200-DMA' ? 'b-amber' : m.histSignal === 'NEAR 52W HIGH' ? 'b-red' : 'b-slate';
           const adv = ADVISOR_SIGNALS.includes(stock.advisorSignal) ? stock.advisorSignal : 'Personal Wishlist';
           const advCls = advisorBadgeClass(adv);
+          const scr = SCREENER_OPTIONS.includes(stock.screener) ? stock.screener : 'None';
+          const scrHtml = scr !== 'None' ? `<span class="badge ${screenerBadgeClass(scr)}">${esc(scr)}</span>` : '<span class="muted-text">—</span>';
           const tickerNewsList = getTickerNewsHistory(stock.ticker, false);
           const newsHtml = tickerNewsList.length
             ? `<div class="dash-news-scroll">${tickerNewsList.map(n => {
@@ -2792,6 +3028,9 @@
           const heldChip = (heldInfo && heldInfo.qty > 0) ? ` <span class="badge b-cyan" title="Currently held in Executed Positions">HELD (${heldInfo.qty})</span>` : '';
           const liveEntry = lastLivePrices[tickerKey];
           const liveChip = liveEntry ? ` <span class="badge b-green" title="Live price pulled at ${esc(liveEntry.time)}">LIVE ${fmtINR(liveEntry.price)}</span>` : '';
+          const dayChip = isNum(m.dayChgPct)
+            ? ` <span class="badge ${m.dayChgPct >= 0 ? 'b-green' : 'b-red'}" style="font-size:9.5px;padding:1px 6px;" title="1-Day Change">${m.dayChgPct >= 0 ? '▲' : '▼'} ${fmtPct(m.dayChgPct)}</span>`
+            : '';
           const noLiveChip = lastUnmatchedTickers.has(tickerKey) ? ' <span class="badge b-red" title="Ticker not matched by Upstox — check official NSE symbol">NO LIVE</span>' : '';
           const tip3 = m.low3m !== null ? `3M Low: ${fmtINR(m.low3m)} (${Math.min(m.logCount, 63)} days logged)` : 'No daily logs yet';
           const tip6 = m.low6m !== null ? `6M Low: ${fmtINR(m.low6m)} (${Math.min(m.logCount, 126)} days logged)` : 'No daily logs yet';
@@ -2811,7 +3050,7 @@
             : `<span class="muted-text" title="Needs 20 logged days (${m.logCount}/20)">—</span>`;
           const notesCell = isAdmin ? `<input class="cell-input cell-text-input dash-note-inp" data-id="${stock.id}" value="${esc(stock.notes || '')}" placeholder="Add thesis..." />` : `<span class="muted-text">${esc(stock.notes || '—')}</span>`;
           return `<tr class="${rowCls} dash-row-clickable" data-ticker="${esc(stock.ticker)}" style="cursor:pointer;" title="Click row to view full details & news timeline">
-            <td class="sticky-col nowrap">${esc(stock.ticker)}${newRiskPill}${heldChip}${alertChip}${liveChip}${noLiveChip}</td>
+            <td class="sticky-col nowrap">${esc(stock.ticker)}${dayChip}${newRiskPill}${heldChip}${alertChip}${liveChip}${noLiveChip}</td>
             <td class="nowrap">${esc(stock.company)}</td>
             <td class="nowrap muted-text">${esc(stock.sector)}</td>
             <td class="center nowrap muted-text">${esc(stock.entryDate || '—')}</td>
@@ -2844,6 +3083,7 @@
             <td class="center" title="${esc(m.scoreReason)}"><span class="badge ${flagCls}">${m.deliveryFlag}</span></td>
             <td>${newsHtml}</td>
             <td class="center"><span class="badge ${advCls}">${esc(adv)}</span></td>
+            <td class="center">${scrHtml}</td>
             <td>${notesCell}</td>
           </tr>`;
         }).join('');
@@ -2884,6 +3124,7 @@
         document.getElementById('ref-tbody').innerHTML = list.map(s => {
           const m = computeMetrics(s);
           const adv = ADVISOR_SIGNALS.includes(s.advisorSignal) ? s.advisorSignal : 'Personal Wishlist';
+          const scr = SCREENER_OPTIONS.includes(s.screener) ? s.screener : 'None';
           const histCls = m.histSignal === 'NEAR 52W LOW' ? 'b-green' : m.histSignal === 'BELOW 200-DMA' ? 'b-amber' : m.histSignal === 'NEAR 52W HIGH' ? 'b-red' : 'b-slate';
           return `<tr>
             <td class="sticky-col nowrap">${esc(s.ticker)}</td><td class="nowrap">${esc(s.company)}</td>
@@ -2900,6 +3141,11 @@
                 ${ADVISOR_SIGNALS.map(opt => `<option value="${esc(opt)}" ${adv === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
               </select>
             </td>
+            <td class="center">
+              <select class="cell-select ref-scr-sel" data-id="${s.id}">
+                ${SCREENER_OPTIONS.map(opt => `<option value="${esc(opt)}" ${scr === opt ? 'selected' : ''}>${esc(opt === 'None' ? '— None —' : opt)}</option>`).join('')}
+              </select>
+            </td>
             <td><input class="cell-input cell-text-input ref-note-inp" data-id="${s.id}" value="${esc(s.notes || '')}" placeholder="Add note..." /></td>
             <td class="center nowrap">
               <button class="btn btn-outline btn-sm edit-stock-btn" data-id="${s.id}">Edit</button>
@@ -2911,6 +3157,10 @@
           const s = state.stocks.find(x => x.id === e.target.dataset.id);
           if (s) { s.advisorSignal = e.target.value; saveState(); renderDashboard(); showToast(`Advisor signal updated for ${s.ticker}`); }
         }));
+        document.querySelectorAll('.ref-scr-sel').forEach(sel => sel.addEventListener('change', e => {
+          const s = state.stocks.find(x => x.id === e.target.dataset.id);
+          if (s) { s.screener = e.target.value; saveState(); renderDashboard(); showToast(`Screener updated for ${s.ticker}`); }
+        }));
         document.querySelectorAll('.ref-note-inp').forEach(inp => inp.addEventListener('change', e => {
           const s = state.stocks.find(x => x.id === e.target.dataset.id);
           if (s) { s.notes = e.target.value; saveState(); renderDashboard(); showToast(`Note saved for ${s.ticker}`); }
@@ -2919,9 +3169,12 @@
         document.querySelectorAll('.del-stock-btn').forEach(b => b.onclick = () => {
           const s = state.stocks.find(x => x.id === b.dataset.id);
           if (s) openConfirmModal(`Delete ${s.ticker}?`, `Move ${s.ticker} to the 30-Day Trash Bin?`, () => {
+            const tk = String(s.ticker || '').trim().toUpperCase();
+            if (!Array.isArray(state.deletedSeedTickers)) state.deletedSeedTickers = [];
+            if (tk && !state.deletedSeedTickers.includes(tk)) state.deletedSeedTickers.push(tk);
             moveToTrash('Stock', `${s.ticker} — ${s.company}`, s);
             state.stocks = state.stocks.filter(x => x.id !== s.id);
-            saveState(); renderAll(); showToast(`Moved ${s.ticker} to Trash`);
+            saveState(state, true); renderAll(); showToast(`Moved ${s.ticker} to Trash`);
           });
         });
       }
@@ -3016,16 +3269,25 @@
           <div class="kpi-card ${port.totalUnreal >= 0 ? 'kpi-green' : 'kpi-red'}"><div class="kpi-label">Unrealized P&amp;L</div><div class="kpi-value ${port.totalUnreal >= 0 ? 'pos-text' : 'neg-text'}">${fmtINR(port.totalUnreal)}</div></div>
           <div class="kpi-card ${port.totalReal >= 0 ? 'kpi-green' : 'kpi-red'}"><div class="kpi-label">Realized P&amp;L</div><div class="kpi-value ${port.totalReal >= 0 ? 'pos-text' : 'neg-text'}">${fmtINR(port.totalReal)}</div></div>`;
         document.getElementById('pos-tbody').innerHTML = state.positions.map(p => {
-          const st = state.stocks.find(s => s.ticker === p.ticker), live = st ? computeMetrics(st).latest : null;
-          const inv = (isNum(p.qty) && isNum(p.buyPrice)) ? p.qty * p.buyPrice : 0;
-          const curr = (isNum(p.qty) && live !== null) ? p.qty * live : null;
-          const isClosed = p.status === 'Closed', unreal = (!isClosed && curr !== null) ? curr - inv : null;
+          const tk = String(p.ticker || '').trim().toUpperCase();
+          const st = state.stocks.find(s => String(s.ticker || '').trim().toUpperCase() === tk), live = st ? computeMetrics(st).latest : null;
+          const totalQty = isNum(p.qty) ? p.qty : 0;
+          const isClosed = p.status === 'Closed';
+          const isPartial = p.status === 'Partial Exit';
+          const soldQty = isClosed ? totalQty : (isPartial && isNum(p.exitQty) ? Math.min(Math.max(0, p.exitQty), totalQty) : 0);
+          const heldQty = Math.max(0, totalQty - soldQty);
+          const inv = (heldQty > 0 && isNum(p.buyPrice)) ? heldQty * p.buyPrice : 0;
+          const curr = (heldQty > 0 && live !== null) ? heldQty * live : null;
+          const unreal = (!isClosed && heldQty > 0 && curr !== null) ? curr - inv : null;
           const unrealPct = (!isClosed && inv > 0 && unreal !== null) ? unreal / inv : null;
-          const real = (isNum(p.exitPrice) && isNum(p.qty)) ? (p.exitPrice - p.buyPrice) * p.qty : null;
+          const real = (isNum(p.exitPrice) && isNum(p.buyPrice) && (isClosed || soldQty > 0))
+            ? (p.exitPrice - p.buyPrice) * (isClosed ? totalQty : soldQty)
+            : null;
           const sCls = p.status === 'Holding' ? 'b-green' : p.status === 'Partial Exit' ? 'b-amber' : 'b-slate';
+          const qtyDisplay = isPartial && soldQty > 0 ? `${heldQty} <span class="muted-text" style="font-size:10.5px;">(${totalQty} - ${soldQty} sold)</span>` : `${p.qty}`;
           return `<tr>
-            <td class="sticky-col nowrap">${esc(p.ticker)}</td><td class="center nowrap muted-text">${esc(p.buyDate)}</td>
-            <td class="num">${p.qty}</td><td class="num">${fmtINR(p.buyPrice)}</td><td class="num pos-text">${fmtINR(toNum(p.targetExit))}</td><td class="num">${fmtINR(inv)}</td>
+            <td class="sticky-col nowrap">${esc(tk)}</td><td class="center nowrap muted-text">${esc(p.buyDate)}</td>
+            <td class="num">${qtyDisplay}</td><td class="num">${fmtINR(p.buyPrice)}</td><td class="num pos-text">${fmtINR(toNum(p.targetExit))}</td><td class="num">${fmtINR(inv)}</td>
             <td class="num muted-text">${fmtINR(st?.entryPrice)}</td><td class="num" style="font-weight:700;">${fmtINR(live)}</td>
             <td class="num">${fmtINR(curr)}</td>
             <td class="num ${isNum(unreal) ? (unreal >= 0 ? 'pos-text' : 'neg-text') : ''}">${fmtINR(unreal)}</td>
@@ -3146,15 +3408,21 @@
           const idx = state.trash.findIndex(x => x.id === b.dataset.id);
           if (idx === -1) return;
           const item = state.trash[idx];
-          if (item.type === 'Stock') state.stocks.push(item.data);
+          if (item.type === 'Stock') {
+            state.stocks.push(item.data);
+            const tk = String(item.data?.ticker || '').trim().toUpperCase();
+            if (tk && Array.isArray(state.deletedSeedTickers)) {
+              state.deletedSeedTickers = state.deletedSeedTickers.filter(x => x !== tk);
+            }
+          }
           else if (item.type === 'Position') state.positions.push(item.data);
           else if (item.type === 'IPO') state.ipos.push(item.data);
           state.trash.splice(idx, 1);
-          saveState(); renderAll(); showToast(`Restored ${item.label}`);
+          saveState(state, true, true); renderAll(); showToast(`Restored ${item.label}`);
         });
         tbody.querySelectorAll('.purge-trash-btn').forEach(b => b.onclick = () => {
           state.trash = state.trash.filter(x => x.id !== b.dataset.id);
-          saveState(); renderTrash(); showToast('Permanently deleted item');
+          saveState(state, true, true); renderTrash(); showToast('Permanently deleted item');
         });
       }
 
@@ -3242,6 +3510,95 @@
         });
       }
 
+      // ==================== RENDER: SHARED WATCH NOTES ====================
+      function renderWatchNotes() {
+        const listEl = document.getElementById('watch-notes-list');
+        const kpiEl = document.getElementById('notes-kpis');
+        const dl = document.getElementById('wn-tickers-list');
+        if (!listEl || !kpiEl) return;
+        if (dl) dl.innerHTML = state.stocks.map(s => `<option value="${esc(s.ticker)}">${esc(s.company)}</option>`).join('');
+
+        const notes = Array.isArray(state.watchNotes) ? state.watchNotes : [];
+        const pinnedCnt = notes.filter(n => n.pinned).length;
+        const openCnt = notes.filter(n => n.status !== 'Done').length;
+        const adminCnt = notes.filter(n => n.role === 'admin').length;
+        const userCnt = notes.filter(n => n.role !== 'admin').length;
+        kpiEl.innerHTML = `
+          <div class="kpi-card kpi-accent"><div class="kpi-label">Total Notes</div><div class="kpi-value">${notes.length}</div></div>
+          <div class="kpi-card kpi-amber"><div class="kpi-label">Pinned Views</div><div class="kpi-value">${pinnedCnt}</div></div>
+          <div class="kpi-card kpi-green"><div class="kpi-label">Open Items</div><div class="kpi-value">${openCnt}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Admin / Researcher</div><div class="kpi-value">${adminCnt} / ${userCnt}</div></div>`;
+
+        const af = document.getElementById('wn-author-filter')?.value || 'ALL';
+        const sf = document.getElementById('wn-status-filter')?.value || 'ALL';
+        const cf = document.getElementById('wn-cat-filter')?.value || 'ALL';
+        const q = globalSearchQuery.toLowerCase();
+
+        const filtered = notes.filter(n => {
+          const okA = af === 'ALL' || (af === 'admin' ? n.role === 'admin' : n.role !== 'admin');
+          const okS = sf === 'ALL' || (sf === 'PINNED' ? Boolean(n.pinned) : (n.status || 'Open') === sf);
+          const okC = cf === 'ALL' || (n.category || 'Watch View') === cf;
+          const okQ = !q || String(n.text || '').toLowerCase().includes(q) || String(n.ticker || '').toLowerCase().includes(q) || String(n.author || '').toLowerCase().includes(q);
+          return okA && okS && okC && okQ;
+        }).sort((a, b) => {
+          if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+          return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
+        });
+
+        if (!filtered.length) {
+          listEl.innerHTML = '<div class="muted-text" style="padding:18px;text-align:center;">No watch notes match the current filter. Post a note above to share your view.</div>';
+          return;
+        }
+
+        const isAdmin = currentRole === 'admin';
+        listEl.innerHTML = filtered.map(n => {
+          const isOwner = currentUser && String(n.author || '').toLowerCase() === currentUser.toLowerCase();
+          const canDel = isAdmin || isOwner;
+          const catCls = n.category === 'Risk Watch' ? 'b-red' : n.category === 'Breakout Idea' ? 'b-green' : n.category === 'Earnings' ? 'b-amber' : 'b-cyan';
+          const roleCls = n.role === 'admin' ? 'b-green' : 'b-cyan';
+          const isDone = n.status === 'Done';
+          const ts = new Date(n.updatedAt || n.createdAt || Date.now()).toLocaleString('en-IN');
+          return `<div class="news-tl-item ${n.category === 'Risk Watch' ? 'tl-risk' : (n.category === 'Breakout Idea' ? 'tl-pos' : '')} ${isDone ? 'tl-archived' : ''}" style="padding:12px 14px;">
+            <div class="news-tl-meta" style="justify-content:space-between;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                ${n.pinned ? '<span class="badge b-amber">PINNED</span>' : ''}
+                ${n.ticker ? `<button type="button" class="badge b-cyan wn-ticker-jump" data-ticker="${esc(n.ticker)}" style="cursor:pointer;">${esc(n.ticker)}</button>` : '<span class="badge b-slate">GENERAL</span>'}
+                <span class="badge ${catCls}">${esc(n.category || 'Watch View')}</span>
+                <span class="badge ${roleCls}">${n.role === 'admin' ? 'ADMIN' : 'USER'} &bull; ${esc(n.author || 'unknown')}</span>
+                <span class="badge ${isDone ? 'b-slate' : 'b-green'}">${esc(n.status || 'Open')}</span>
+              </div>
+              <span class="muted-text" style="font-size:11px;">${ts}</span>
+            </div>
+            <div style="font-size:13px;color:var(--text-primary);margin:6px 0;white-space:pre-wrap;">${esc(n.text)}</div>
+            <div class="news-tl-actions">
+              <button type="button" class="btn btn-amber-outline btn-sm wn-pin-btn" data-id="${esc(n.id)}">${n.pinned ? 'Unpin' : 'Pin'}</button>
+              <button type="button" class="btn btn-emerald-outline btn-sm wn-done-btn" data-id="${esc(n.id)}">${isDone ? 'Reopen' : 'Mark Done'}</button>
+              ${canDel ? `<button type="button" class="btn btn-crimson-outline btn-sm wn-del-btn" data-id="${esc(n.id)}">Delete</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('.wn-ticker-jump').forEach(b => b.onclick = () => openWatchdogDetailModal(b.dataset.ticker, null));
+        listEl.querySelectorAll('.wn-pin-btn').forEach(b => b.onclick = () => {
+          const item = (state.watchNotes || []).find(x => x.id === b.dataset.id);
+          if (!item) return;
+          item.pinned = !item.pinned; item.updatedAt = new Date().toISOString();
+          saveState(); renderWatchNotes(); renderDashboard();
+        });
+        listEl.querySelectorAll('.wn-done-btn').forEach(b => b.onclick = () => {
+          const item = (state.watchNotes || []).find(x => x.id === b.dataset.id);
+          if (!item) return;
+          item.status = item.status === 'Done' ? 'Open' : 'Done'; item.updatedAt = new Date().toISOString();
+          saveState(); renderWatchNotes(); renderDashboard();
+        });
+        listEl.querySelectorAll('.wn-del-btn').forEach(b => b.onclick = () => {
+          if (!Array.isArray(state.deletedWatchNoteIds)) state.deletedWatchNoteIds = [];
+          if (!state.deletedWatchNoteIds.includes(b.dataset.id)) state.deletedWatchNoteIds.push(b.dataset.id);
+          state.watchNotes = (state.watchNotes || []).filter(x => x.id !== b.dataset.id);
+          saveState(state, true, true); renderWatchNotes(); renderDashboard(); showToast('Watch note deleted');
+        });
+      }
+
       function renderAll() {
         renderAlertsBanner();
         renderDashboard();
@@ -3249,6 +3606,7 @@
         renderMonthly();
         renderPositions();
         renderIPOs();
+        renderWatchNotes();
         if (currentRole === 'admin') renderUsers();
       }
 
@@ -3377,7 +3735,14 @@
               <option value="ALL">All Research Users</option>
               ${researchUsers.map(u => `<option value="${esc(u.username)}">${esc(u.fullName || u.username)} (${esc(u.username)})</option>`).join('')}
             </select></div>
-            <div class="form-group"><label>Entry / Target Price (₹)</label><input id="al-price" name="price" type="number" step="0.05" class="form-input" placeholder="e.g. 4320" /></div>
+            <div class="form-group">
+              <label for="al-price">Entry / Target Price (₹)</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input id="al-price" name="price" type="number" step="0.05" class="form-input" placeholder="e.g. 4320" style="flex:1 1 auto;min-width:0;" />
+                <button type="button" id="btn-al-fetch-live" class="btn btn-cyan-outline btn-sm" title="Fetch live NSE price for this ticker" style="padding:8px 9px;flex-shrink:0;">&#9889; Live</button>
+              </div>
+              <span id="al-live-status" class="muted-text" style="display:block;font-size:10.5px;margin-top:3px;"></span>
+            </div>
             <div class="form-group"><label>Target Sell (₹)</label><input id="al-target-sell" name="targetSell" type="number" step="0.05" class="form-input" placeholder="e.g. 4600" /></div>
             <div class="form-group"><label>Stop Loss (₹)</label><input id="al-sl" name="stopLoss" type="number" step="0.05" class="form-input" placeholder="e.g. 4250" /></div>
             <div class="form-group"><label>Capital per Trade (₹)</label><input id="al-capital" type="number" step="100" class="form-input" placeholder="e.g. 50000" /></div>
@@ -3414,6 +3779,58 @@
         const calcText = document.getElementById('al-calc-text');
         const tickerInp = document.getElementById('al-ticker');
         const noteInp = document.querySelector('#alert-form [name="note"]');
+        const fetchAlLiveBtn = document.getElementById('btn-al-fetch-live');
+        const alLiveStatus = document.getElementById('al-live-status');
+
+        if (fetchAlLiveBtn) {
+          fetchAlLiveBtn.onclick = async () => {
+            const sym = String(tickerInp.value || '').trim().toUpperCase().replace(/\.(NS|BO)$/i, '');
+            if (!sym) {
+              if (alLiveStatus) { alLiveStatus.style.color = 'var(--amber)'; alLiveStatus.textContent = 'Enter a ticker first.'; }
+              tickerInp.focus();
+              return;
+            }
+            const origText = fetchAlLiveBtn.innerHTML;
+            fetchAlLiveBtn.disabled = true;
+            fetchAlLiveBtn.textContent = '...';
+            if (alLiveStatus) { alLiveStatus.style.color = 'var(--text-secondary)'; alLiveStatus.textContent = `Fetching ${sym}...`; }
+            try {
+              const url = safeGet('localStorage', LIVE_PROXY_KEY) || DEFAULT_LIVE_PROXY;
+              const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ symbols: [sym] })
+              });
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const json = await res.json();
+              const map = json.prices || json.data || {};
+              const val = map[sym] !== undefined ? map[sym] : map[tickerInp.value.trim()];
+              const num = toNum(val);
+              if (num !== null) {
+                priceInp.value = fmtPlain(num);
+                recalcSizing();
+                if (alLiveStatus) { alLiveStatus.style.color = 'var(--emerald)'; alLiveStatus.textContent = `Live: ${fmtINR(num)}`; }
+                showToast(`Fetched live price for ${sym}: ${fmtINR(num)}`);
+              } else {
+                const st = state.stocks.find(s => String(s.ticker || '').trim().toUpperCase() === sym);
+                const fallback = st ? computeMetrics(st).latest : null;
+                if (fallback !== null) {
+                  priceInp.value = fmtPlain(fallback);
+                  recalcSizing();
+                  if (alLiveStatus) { alLiveStatus.style.color = 'var(--amber)'; alLiveStatus.textContent = `Not live — used EOD: ${fmtINR(fallback)}`; }
+                } else {
+                  if (alLiveStatus) { alLiveStatus.style.color = 'var(--crimson)'; alLiveStatus.textContent = `No price found for ${sym}`; }
+                }
+              }
+            } catch (err) {
+              if (alLiveStatus) { alLiveStatus.style.color = 'var(--crimson)'; alLiveStatus.textContent = `Error: ${err.message}`; }
+              showToast(`Live fetch failed: ${err.message}`);
+            } finally {
+              fetchAlLiveBtn.disabled = false;
+              fetchAlLiveBtn.innerHTML = origText;
+            }
+          };
+        }
 
         r.querySelectorAll('.al-tpl-btn').forEach(btn => {
           btn.onclick = () => {
@@ -3547,7 +3964,14 @@
               <input id="sector-custom" name="sectorCustom" class="form-input ${isCustom ? '' : 'hidden'}" style="margin-top:6px;" placeholder="Enter custom sector" value="${isCustom ? esc(ex.sector) : ''}" />
             </div>
             <div class="form-group"><label>Entry Date</label><input name="entryDate" class="form-input" value="${esc(ex?.entryDate || '24-Dec-2026')}" /></div>
-            <div class="form-group"><label>Wishlist Entry (₹) *</label><input name="entryPrice" type="number" step="any" required class="form-input" value="${ex?.entryPrice ?? ''}" /></div>
+            <div class="form-group">
+              <label for="stock-entry-price">Wishlist Entry (₹) *</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input id="stock-entry-price" name="entryPrice" type="number" step="any" required class="form-input" value="${ex?.entryPrice ?? ''}" style="flex:1 1 auto;min-width:0;" />
+                <button type="button" id="btn-stock-fetch-live" class="btn btn-cyan-outline btn-sm" title="Fetch live NSE price for Wishlist Entry" style="padding:8px 9px;flex-shrink:0;">&#9889; Live</button>
+              </div>
+              <span id="stock-live-status" class="muted-text" style="display:block;font-size:10.5px;margin-top:3px;"></span>
+            </div>
             <div class="form-group"><label>Target Buy (₹)</label><input name="targetBuy" type="number" step="any" class="form-input" value="${ex?.targetBuy ?? ''}" /></div>
             <div class="form-group"><label>52W High (₹)</label><input name="high52" type="number" step="any" class="form-input" value="${ex?.high52 ?? ''}" /></div>
             <div class="form-group"><label>52W Low (₹)</label><input name="low52" type="number" step="any" class="form-input" value="${ex?.low52 ?? ''}" /></div>
@@ -3562,6 +3986,11 @@
                 ${ADVISOR_SIGNALS.map(opt => `<option value="${esc(opt)}" ${(ADVISOR_SIGNALS.includes(ex?.advisorSignal) ? ex.advisorSignal : 'Personal Wishlist') === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
               </select>
             </div>
+            <div class="form-group"><label>Screener Category</label>
+              <select name="screener" class="form-input">
+                ${SCREENER_OPTIONS.map(opt => `<option value="${esc(opt)}" ${(SCREENER_OPTIONS.includes(ex?.screener) ? ex.screener : 'None') === opt ? 'selected' : ''}>${esc(opt === 'None' ? '— None —' : opt)}</option>`).join('')}
+              </select>
+            </div>
             <div class="form-group" style="grid-column:1/-1;"><label>Notes</label><input name="notes" class="form-input" value="${esc(ex?.notes || '')}" /></div>
           </div><div class="modal-footer"><button type="button" id="m-cancel" class="btn btn-outline">Cancel</button><button type="submit" id="stock-save-btn" class="btn btn-primary">Save Stock</button></div></form></div>`;
         r.classList.remove('hidden');
@@ -3572,6 +4001,52 @@
         const stockFormEl = document.getElementById('stock-form');
         const fetchHistBtn = document.getElementById('btn-fetch-history');
         const fetchHistStatus = document.getElementById('history-fetch-status');
+        const fetchStockLiveBtn = document.getElementById('btn-stock-fetch-live');
+        const stockLiveStatus = document.getElementById('stock-live-status');
+        const entryPriceInp = document.getElementById('stock-entry-price');
+
+        if (fetchStockLiveBtn && entryPriceInp) {
+          fetchStockLiveBtn.onclick = async () => {
+            const sym = String(tickerField.value || '').trim().toUpperCase().replace(/\.(NS|BO)$/i, '').replace(/\s+/g, '');
+            if (!sym) {
+              if (stockLiveStatus) { stockLiveStatus.style.color = 'var(--amber)'; stockLiveStatus.textContent = 'Enter a ticker first.'; }
+              tickerField.focus();
+              return;
+            }
+            const origText = fetchStockLiveBtn.innerHTML;
+            fetchStockLiveBtn.disabled = true;
+            fetchStockLiveBtn.textContent = '...';
+            if (stockLiveStatus) { stockLiveStatus.style.color = 'var(--text-secondary)'; stockLiveStatus.textContent = `Fetching ${sym}...`; }
+            try {
+              const url = safeGet('localStorage', LIVE_PROXY_KEY) || DEFAULT_LIVE_PROXY;
+              const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ symbols: [sym] })
+              });
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const json = await res.json();
+              const map = json.prices || json.data || {};
+              const val = map[sym] !== undefined ? map[sym] : map[tickerField.value.trim()];
+              const num = toNum(val);
+              if (num !== null) {
+                entryPriceInp.value = fmtPlain(num);
+                entryPriceInp.dispatchEvent(new Event('input', { bubbles: true }));
+                entryPriceInp.dispatchEvent(new Event('change', { bubbles: true }));
+                if (stockLiveStatus) { stockLiveStatus.style.color = 'var(--emerald)'; stockLiveStatus.textContent = `Live: ${fmtINR(num)}`; }
+                showToast(`Fetched live price for ${sym}: ${fmtINR(num)}`);
+              } else {
+                if (stockLiveStatus) { stockLiveStatus.style.color = 'var(--crimson)'; stockLiveStatus.textContent = `No price found for ${sym}`; }
+              }
+            } catch (err) {
+              if (stockLiveStatus) { stockLiveStatus.style.color = 'var(--crimson)'; stockLiveStatus.textContent = `Error: ${err.message}`; }
+              showToast(`Live fetch failed: ${err.message}`);
+            } finally {
+              fetchStockLiveBtn.disabled = false;
+              fetchStockLiveBtn.innerHTML = origText;
+            }
+          };
+        }
 
         if (fetchHistBtn) {
           fetchHistBtn.onclick = async () => {
@@ -3663,11 +4138,14 @@
             return;
           }
           const sectorVal = fd.get('sectorSelect') === '__OTHER__' ? String(fd.get('sectorCustom')).trim() : String(fd.get('sectorSelect')).trim();
-          const rec = { id: ex ? ex.id : 's' + Date.now(), ticker: String(fd.get('ticker')).trim().toUpperCase(), company: String(fd.get('company')).trim(), sector: sectorVal, entryDate: String(fd.get('entryDate')).trim(), entryPrice: toNum(fd.get('entryPrice')), targetBuy: toNum(fd.get('targetBuy')), high52: toNum(fd.get('high52')), low52: toNum(fd.get('low52')), dma50: toNum(fd.get('dma50')), dma200: toNum(fd.get('dma200')), pe: toNum(fd.get('pe')), sectorPe: toNum(fd.get('sectorPe')), roe: toNum(fd.get('roe')), resultsDate: String(fd.get('resultsDate') || '').trim(), advisorSignal: String(fd.get('advisorSignal') || 'Personal Wishlist'), notes: String(fd.get('notes')).trim() };
+          const rec = { id: ex ? ex.id : 's' + Date.now(), ticker: String(fd.get('ticker')).trim().toUpperCase(), company: String(fd.get('company')).trim(), sector: sectorVal, entryDate: String(fd.get('entryDate')).trim(), entryPrice: toNum(fd.get('entryPrice')), targetBuy: toNum(fd.get('targetBuy')), high52: toNum(fd.get('high52')), low52: toNum(fd.get('low52')), dma50: toNum(fd.get('dma50')), dma200: toNum(fd.get('dma200')), pe: toNum(fd.get('pe')), sectorPe: toNum(fd.get('sectorPe')), roe: toNum(fd.get('roe')), resultsDate: String(fd.get('resultsDate') || '').trim(), advisorSignal: String(fd.get('advisorSignal') || 'Personal Wishlist'), screener: String(fd.get('screener') || 'None'), notes: String(fd.get('notes')).trim() };
           if (ex) {
             Object.assign(ex, rec);
           } else {
             state.stocks.push(rec);
+            if (Array.isArray(state.deletedSeedTickers)) {
+              state.deletedSeedTickers = state.deletedSeedTickers.filter(x => x !== rec.ticker);
+            }
             if (!Array.isArray(state.recentStocks)) state.recentStocks = [];
             state.recentStocks.unshift({
               ticker: rec.ticker, company: rec.company, sector: rec.sector,
@@ -3689,19 +4167,20 @@
 
       function openPositionModal(posId) {
         const ex = posId ? state.positions.find(p => p.id === posId) : null;
-        const opts = state.stocks.map(s => `<option value="${esc(s.ticker)}" ${ex?.ticker === s.ticker ? 'selected' : ''}>${esc(s.ticker)} — ${esc(s.company)}</option>`).join('');
+        const tickerOpts = state.stocks.map(s => `<option value="${esc(s.ticker)}">${esc(s.company)}</option>`).join('');
         const r = document.getElementById('modal-root');
         r.innerHTML = `<div class="modal-card"><div class="modal-header"><h3>${ex ? 'Edit Trade' : 'Log Executed Trade'}</h3></div>
           <form id="pos-form"><div class="modal-body modal-grid">
-            <div class="form-group"><label>Ticker *</label><select name="ticker" class="form-input" required>${opts}</select></div>
+            <div class="form-group"><label>Ticker *</label><input name="ticker" list="pos-tickers-list" class="form-input" required autocomplete="off" placeholder="Search or type ticker..." value="${esc(ex?.ticker || '')}" /><datalist id="pos-tickers-list">${tickerOpts}</datalist></div>
             <div class="form-group"><label>Buy Date *</label><input name="buyDate" class="form-input" required value="${esc(ex?.buyDate || '24.12.2026')}" /></div>
-            <div class="form-group"><label>Qty *</label><input name="qty" type="number" required class="form-input" value="${ex?.qty ?? ''}" /></div>
-            <div class="form-group"><label>Buy Price (₹) *</label><input name="buyPrice" type="number" step="0.05" required class="form-input" value="${ex?.buyPrice ?? ''}" /></div>
-            <div class="form-group"><label>Target Exit Price (₹)</label><input name="targetExit" type="number" step="0.05" class="form-input" value="${ex?.targetExit ?? ''}" placeholder="e.g. 4600" /></div>
-            <div class="form-group"><label>Stop Loss (₹)</label><input name="stopLoss" type="number" step="0.05" class="form-input" value="${ex?.stopLoss ?? parseStopLossFromText(ex?.notes) ?? ''}" placeholder="e.g. 4250" /></div>
+            <div class="form-group"><label>Qty *</label><input name="qty" type="number" step="any" required class="form-input" value="${ex?.qty ?? ''}" /></div>
+            <div class="form-group"><label>Buy Price (₹) *</label><input name="buyPrice" type="number" step="any" required class="form-input" value="${ex?.buyPrice ?? ''}" /></div>
+            <div class="form-group"><label>Target Exit Price (₹)</label><input name="targetExit" type="number" step="any" class="form-input" value="${ex?.targetExit ?? ''}" placeholder="e.g. 4600" /></div>
+            <div class="form-group"><label>Stop Loss (₹)</label><input name="stopLoss" type="number" step="any" class="form-input" value="${ex?.stopLoss ?? parseStopLossFromText(ex?.notes) ?? ''}" placeholder="e.g. 4250" /></div>
             <div class="form-group"><label>Status</label><select name="status" class="form-input">${['Holding','Partial Exit','Closed'].map(s => `<option ${ex?.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
             <div class="form-group"><label>Exit Date</label><input name="exitDate" class="form-input" value="${esc(ex?.exitDate || '')}" /></div>
-            <div class="form-group"><label>Exit Price (₹)</label><input name="exitPrice" type="number" step="0.05" class="form-input" value="${ex?.exitPrice ?? ''}" /></div>
+            <div class="form-group"><label>Exit Price (₹)</label><input name="exitPrice" type="number" step="any" class="form-input" value="${ex?.exitPrice ?? ''}" /></div>
+            <div class="form-group"><label>Exit Qty (Partial Exit)</label><input name="exitQty" type="number" step="any" class="form-input" placeholder="Sold qty if partial" value="${ex?.exitQty ?? ''}" /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>Notes</label><input name="notes" class="form-input" value="${esc(ex?.notes || '')}" /></div>
             <div id="pos-rr-box" style="grid-column:1/-1;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:8px;padding:10px 12px;font-size:12px;">
               <strong style="color:var(--accent);">Position Sizing &amp; Risk-Reward Preview:</strong>
@@ -3739,7 +4218,7 @@
         updatePosRR();
         posForm.onsubmit = e => {
           e.preventDefault(); const fd = new FormData(e.target);
-          const rec = { id: ex ? ex.id : 'p' + Date.now(), ticker: String(fd.get('ticker')), buyDate: String(fd.get('buyDate')).trim(), qty: toNum(fd.get('qty')), buyPrice: toNum(fd.get('buyPrice')), targetExit: toNum(fd.get('targetExit')), stopLoss: toNum(fd.get('stopLoss')), status: String(fd.get('status')), exitDate: String(fd.get('exitDate')).trim(), exitPrice: toNum(fd.get('exitPrice')), notes: String(fd.get('notes')).trim() };
+          const rec = { id: ex ? ex.id : 'p' + Date.now(), ticker: String(fd.get('ticker')).trim().toUpperCase(), buyDate: String(fd.get('buyDate')).trim(), qty: toNum(fd.get('qty')), buyPrice: toNum(fd.get('buyPrice')), targetExit: toNum(fd.get('targetExit')), stopLoss: toNum(fd.get('stopLoss')), status: String(fd.get('status')), exitDate: String(fd.get('exitDate')).trim(), exitPrice: toNum(fd.get('exitPrice')), exitQty: toNum(fd.get('exitQty')), notes: String(fd.get('notes')).trim() };
           if (ex) Object.assign(ex, rec); else state.positions.push(rec);
           saveState(); closeModal(); renderAll(); showToast('Trade saved');
         };
@@ -3938,27 +4417,28 @@
         }
       }
       function getDashSheet() {
-        const headers = ['Ticker','Company','Sector','Picked Up Date','Wishlist Entry (₹)','Target Buy (₹)','Entry vs Target Diff (%)','Latest Close (₹)','As-Of Date','Wishlist->Curr %','3M Low %','6M Low %','% Away Buy Zone','% Off 52W High','52W Range Pos %','Day %','1W %','1M %','vs 20-DMA %','vs 50-DMA %','vs 200-DMA %','EMA 20','EMA 50','MACD','MACD Signal','ATR (14)','ATR %','Bollinger %B','RSI (14)','MA Cross','Historical Signal','Tech Score (0-100)','Delivery Action','P/E','Sector P/E','ROE %','Results Date','Active News','Advisor Signal','Notes'];
-        const rows = state.stocks.map(s => { const m = computeMetrics(s); return [s.ticker, s.company, s.sector, s.entryDate, fmtPlain(s.entryPrice), fmtPlain(s.targetBuy), fmtPct(m.entryVsTargetDiffPct), fmtPlain(m.latest), m.asOfDate, fmtPct(m.wishlistToCurrPct), fmtPct(m.pctAbove3M), fmtPct(m.pctAbove6M), fmtPct(m.pctAwayBuyZone), fmtPct(m.pctOff52H), fmtPct(m.rangePos52, false), fmtPct(m.dayChgPct), fmtPct(m.ret1WPct), fmtPct(m.ret1MPct), fmtPct(m.vs20DmaPct), fmtPct(m.vs50DmaPct), fmtPct(m.vs200DmaPct), fmtPlain(m.ema20), fmtPlain(m.ema50), fmtPlain(m.macd), fmtPlain(m.macdSignal), fmtPlain(m.atr14), fmtPct(m.atr14Pct, false), isNum(m.bbPctB) ? (m.bbPctB * 100).toFixed(1) + '%' : '', m.rsi14 ?? '', m.maCross || '', m.histSignal, m.techScore, m.deliveryFlag, s.pe ?? '', s.sectorPe ?? '', s.roe ?? '', s.resultsDate || '', m.activeNews ? `[${m.activeNews.tag}] ${m.activeNews.text}` : '', ADVISOR_SIGNALS.includes(s.advisorSignal) ? s.advisorSignal : 'Personal Wishlist', s.notes || '']; });
+        const headers = ['Ticker','Company','Sector','Picked Up Date','Wishlist Entry (₹)','Target Buy (₹)','Entry vs Target Diff (%)','Latest Close (₹)','As-Of Date','Wishlist->Curr %','3M Low %','6M Low %','% Away Buy Zone','% Off 52W High','52W Range Pos %','Day %','1W %','1M %','vs 20-DMA %','vs 50-DMA %','vs 200-DMA %','EMA 20','EMA 50','MACD','MACD Signal','ATR (14)','ATR %','Bollinger %B','RSI (14)','MA Cross','Historical Signal','Tech Score (0-100)','Delivery Action','P/E','Sector P/E','ROE %','Results Date','Active News','Advisor Signal','Screener','Notes'];
+        const rows = state.stocks.map(s => { const m = computeMetrics(s); return [s.ticker, s.company, s.sector, s.entryDate, fmtPlain(s.entryPrice), fmtPlain(s.targetBuy), fmtPct(m.entryVsTargetDiffPct), fmtPlain(m.latest), m.asOfDate, fmtPct(m.wishlistToCurrPct), fmtPct(m.pctAbove3M), fmtPct(m.pctAbove6M), fmtPct(m.pctAwayBuyZone), fmtPct(m.pctOff52H), fmtPct(m.rangePos52, false), fmtPct(m.dayChgPct), fmtPct(m.ret1WPct), fmtPct(m.ret1MPct), fmtPct(m.vs20DmaPct), fmtPct(m.vs50DmaPct), fmtPct(m.vs200DmaPct), fmtPlain(m.ema20), fmtPlain(m.ema50), fmtPlain(m.macd), fmtPlain(m.macdSignal), fmtPlain(m.atr14), fmtPct(m.atr14Pct, false), isNum(m.bbPctB) ? (m.bbPctB * 100).toFixed(1) + '%' : '', m.rsi14 ?? '', m.maCross || '', m.histSignal, m.techScore, m.deliveryFlag, s.pe ?? '', s.sectorPe ?? '', s.roe ?? '', s.resultsDate || '', m.activeNews ? `[${m.activeNews.tag}] ${m.activeNews.text}` : '', ADVISOR_SIGNALS.includes(s.advisorSignal) ? s.advisorSignal : 'Personal Wishlist', SCREENER_OPTIONS.includes(s.screener) ? s.screener : 'None', s.notes || '']; });
         return { name: 'Annual_Dashboard', headers, rows };
       }
       function getRefSheet() {
-        const headers = ['Ticker','Company','Sector','Entry Date','Wishlist Entry (₹)','Target Buy (₹)','Entry vs Target Diff (%)','52W High (₹)','52W Low (₹)','50-DMA (₹)','200-DMA (₹)','Latest Close (₹)','3M Low (₹)','6M Low (₹)','% Off 52W High','52W Range Pos %','Historical Signal','Advisor Signal','Notes'];
-        return { name: 'Historical_Reference', headers, rows: state.stocks.map(s => { const m = computeMetrics(s); return [s.ticker, s.company, s.sector, s.entryDate, fmtPlain(s.entryPrice), fmtPlain(s.targetBuy), fmtPct(m.entryVsTargetDiffPct), fmtPlain(s.high52), fmtPlain(s.low52), fmtPlain(s.dma50), fmtPlain(s.dma200), fmtPlain(m.latest), fmtPlain(m.low3m), fmtPlain(m.low6m), fmtPct(m.pctOff52H), fmtPct(m.rangePos52, false), m.histSignal, ADVISOR_SIGNALS.includes(s.advisorSignal) ? s.advisorSignal : 'Personal Wishlist', s.notes || '']; }) };
+        const headers = ['Ticker','Company','Sector','Entry Date','Wishlist Entry (₹)','Target Buy (₹)','Entry vs Target Diff (%)','52W High (₹)','52W Low (₹)','50-DMA (₹)','200-DMA (₹)','Latest Close (₹)','3M Low (₹)','6M Low (₹)','% Off 52W High','52W Range Pos %','Historical Signal','Advisor Signal','Screener','Notes'];
+        return { name: 'Historical_Reference', headers, rows: state.stocks.map(s => { const m = computeMetrics(s); return [s.ticker, s.company, s.sector, s.entryDate, fmtPlain(s.entryPrice), fmtPlain(s.targetBuy), fmtPct(m.entryVsTargetDiffPct), fmtPlain(s.high52), fmtPlain(s.low52), fmtPlain(s.dma50), fmtPlain(s.dma200), fmtPlain(m.latest), fmtPlain(m.low3m), fmtPlain(m.low6m), fmtPct(m.pctOff52H), fmtPct(m.rangePos52, false), m.histSignal, ADVISOR_SIGNALS.includes(s.advisorSignal) ? s.advisorSignal : 'Personal Wishlist', SCREENER_OPTIONS.includes(s.screener) ? s.screener : 'None', s.notes || '']; }) };
       }
       function getMonthSheet(mId) {
         const days = MONTH_DAYS[mId] || [];
         return { name: mId, headers: ['Ticker','As-Of','Latest (₹)','News','Flag', ...days], rows: state.stocks.map(s => { const l = state.dailyLogs[`${mId}__${s.id}`] || { prices:{}, news:'', consider:'None' }, lat = getMonthLatest(s.id, mId), an = getActiveNews(s.id); return [s.ticker, lat.date || '', fmtPlain(lat.price), an ? an.text : (l.news || ''), an ? an.tag : (l.consider || 'None'), ...days.map(d => l.prices?.[d] ?? '')]; }) };
       }
       function getPosSheet() {
-        return { name: 'Executed_Positions', headers: ['Ticker','Buy Date','Qty','Buy Price (₹)','Target Exit (₹)','Invested (₹)','Live Price (₹)','Status','Exit Date','Exit Price (₹)','Notes'], rows: state.positions.map(p => { const st = state.stocks.find(s => s.ticker === p.ticker), live = st ? computeMetrics(st).latest : null; return [p.ticker, p.buyDate, p.qty, p.buyPrice, fmtPlain(toNum(p.targetExit)), (p.qty || 0) * (p.buyPrice || 0), fmtPlain(live), p.status, p.exitDate || '', fmtPlain(p.exitPrice), p.notes || '']; }) };
+        return { name: 'Executed_Positions', headers: ['Ticker','Buy Date','Qty','Exit Qty','Buy Price (₹)','Target Exit (₹)','Invested (₹)','Live Price (₹)','Status','Exit Date','Exit Price (₹)','Notes'], rows: state.positions.map(p => { const tk = String(p.ticker || '').trim().toUpperCase(); const st = state.stocks.find(s => String(s.ticker || '').trim().toUpperCase() === tk), live = st ? computeMetrics(st).latest : null; return [tk, p.buyDate, p.qty, p.exitQty ?? '', p.buyPrice, fmtPlain(toNum(p.targetExit)), (p.qty || 0) * (p.buyPrice || 0), fmtPlain(live), p.status, p.exitDate || '', fmtPlain(p.exitPrice), p.notes || '']; }) };
       }
       function getIPOSheet() {
         const isAdmin = currentRole === 'admin';
         return { name: 'IPO_Tracker', headers: ['IPO Name','Board','Sector','Open','Close','Listing','Upper Band (₹)','Lot Size','GMP (₹)','Total Sub (x)','Status', ...(isAdmin ? ['Applied?','Lots Applied','Allotment','Lots Allotted'] : [])], rows: state.ipos.map(i => [i.name, i.board, i.sector || '', i.openDate || '', i.closeDate || '', i.listingDate || '', fmtPlain(i.priceUpper), i.lotSize ?? '', fmtPlain(i.gmp), i.totalSub ?? '', i.status, ...(isAdmin ? [i.applied || 'No', i.lotsApplied ?? 0, i.allotmentStatus || 'Pending', i.lotsAllotted ?? 0] : [])]) };
       }
-
-      // ==================== THEME, AUTH & NAVIGATION ====================
+      function getNotesSheet() {
+        return { name: 'Watch_Notes', headers: ['Ticker','Category','Note','Author','Role','Status','Pinned','Updated At'], rows: (state.watchNotes || []).map(n => [n.ticker || 'GENERAL', n.category || 'Watch View', n.text || '', n.author || '', n.role || '', n.status || 'Open', n.pinned ? 'Yes' : 'No', n.updatedAt || n.createdAt || '']) };
+      }
       function applyTheme(t) {
         if (!['quantum','royal','obsidian'].includes(t)) t = 'quantum';
         document.documentElement.setAttribute('data-theme', t);
@@ -3985,6 +4465,8 @@
         document.getElementById('btn-reset-data').classList.toggle('hidden', !isAdmin);
         document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
         switchTab('dashboard'); renderAll();
+        // Always pull fresh cloud data after entering the app (especially after clearing browser cache)
+        loadStateFromCloud(true, 8000);
       }
 
       // ==================== EVENT LISTENERS ====================
@@ -4075,16 +4557,16 @@
         };
       }
       document.getElementById('btn-send-alert').onclick = openAlertModal;
-      document.getElementById('btn-reset-data').onclick = () => openConfirmModal('Reset Sample Data?', 'Restore all 38 seeded stocks, Dec 2026 logs, CPPLUS trade, and sample IPOs?', () => {
-        state = getDefaultData(); saveState(state, true); renderAll(); showToast('Sample data restored');
-      });
-
-      document.getElementById('btn-download-backup').onclick = () => {
+      function downloadBackupJson() {
         const ts = new Date().toISOString();
         safeSet('localStorage', LAST_BACKUP_KEY, ts);
         dlBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), `ANT_Traders_Backup_${ts.slice(0,10)}.json`);
-        updateBackupBadge(); showToast('Backup JSON downloaded');
-      };
+        updateBackupBadge();
+        showToast('Backup JSON downloaded');
+      }
+      const topBackupBtn = document.getElementById('btn-top-backup');
+      if (topBackupBtn) topBackupBtn.onclick = downloadBackupJson;
+      document.getElementById('btn-download-backup').onclick = downloadBackupJson;
       document.getElementById('input-restore-backup').onchange = e => {
         const file = e.target.files && e.target.files[0]; if (!file) return;
         const reader = new FileReader();
@@ -4099,7 +4581,7 @@
       document.getElementById('btn-empty-trash').onclick = () => {
         if (!state.trash.length) { showToast('Trash is already empty'); return; }
         openConfirmModal('Empty Trash Bin?', 'Permanently delete all items in the Trash Bin? This cannot be undone.', () => {
-          state.trash = []; saveState(); renderTrash(); showToast('Trash emptied');
+          state.trash = []; saveState(state, true, true); renderTrash(); showToast('Trash emptied');
         });
       };
       document.getElementById('btn-clear-recent-stocks').onclick = () => {
@@ -4117,7 +4599,7 @@
 
       const searchEl = document.getElementById('global-search');
       if (searchEl) searchEl.oninput = e => { globalSearchQuery = e.target.value.trim(); renderAll(); };
-      ['dash-filter', 'dash-sector', 'dash-advisor', 'dash-delivery', 'dash-score', 'dash-momentum', 'dash-volatility'].forEach(id => {
+      ['dash-filter', 'dash-sector', 'dash-advisor', 'dash-screener', 'dash-delivery', 'dash-score', 'dash-momentum', 'dash-volatility', 'dash-day-sort'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.onchange = renderDashboard;
       });
@@ -4135,6 +4617,38 @@
       const addUserBtn = document.getElementById('btn-add-user');
       if (addUserBtn) addUserBtn.onclick = () => openUserModal(null);
 
+      const wnForm = document.getElementById('watch-note-form');
+      if (wnForm) wnForm.onsubmit = e => {
+        e.preventDefault();
+        const text = String(document.getElementById('wn-text').value || '').trim();
+        if (!text) return;
+        const now = new Date().toISOString();
+        if (!Array.isArray(state.watchNotes)) state.watchNotes = [];
+        state.watchNotes.unshift({
+          id: 'wn_' + Date.now() + Math.floor(Math.random() * 1000),
+          ticker: String(document.getElementById('wn-ticker').value || '').trim().toUpperCase(),
+          category: document.getElementById('wn-category').value || 'Watch View',
+          pinned: Boolean(document.getElementById('wn-pinned').checked),
+          text,
+          author: currentUser || 'unknown',
+          role: currentRole || 'user',
+          status: 'Open',
+          createdAt: now,
+          updatedAt: now
+        });
+        saveState();
+        wnForm.reset();
+        renderWatchNotes();
+        renderDashboard();
+        showToast('Watch note posted');
+      };
+      ['wn-author-filter', 'wn-status-filter', 'wn-cat-filter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.onchange = renderWatchNotes;
+      });
+      document.getElementById('exp-notes-csv').onclick = () => { const s = getNotesSheet(); exportCSV('Watch_Notes.csv', s.headers, s.rows); };
+      document.getElementById('exp-notes-xlsx').onclick = () => exportXLSX('Watch_Notes.xlsx', [getNotesSheet()]);
+
       document.getElementById('exp-dash-csv').onclick = () => { const s = getDashSheet(); exportCSV('Annual_Dashboard.csv', s.headers, s.rows); };
       document.getElementById('exp-dash-xlsx').onclick = () => exportXLSX('Annual_Dashboard.xlsx', [getDashSheet()]);
       document.getElementById('exp-ref-csv').onclick = () => { const s = getRefSheet(); exportCSV('Historical_Reference.csv', s.headers, s.rows); };
@@ -4145,7 +4659,7 @@
       document.getElementById('exp-pos-xlsx').onclick = () => exportXLSX('Executed_Positions.xlsx', [getPosSheet()]);
       document.getElementById('exp-ipo-csv').onclick = () => { const s = getIPOSheet(); exportCSV('IPO_Tracker.csv', s.headers, s.rows); };
       document.getElementById('exp-ipo-xlsx').onclick = () => exportXLSX('IPO_Tracker.xlsx', [getIPOSheet()]);
-      document.getElementById('btn-full-xlsx').onclick = () => exportXLSX('ANT_Traders_Full_Workbook.xlsx', [getDashSheet(), getRefSheet(), getPosSheet(), getIPOSheet(), ...MONTHS.map(m => getMonthSheet(m.id))]);
+      document.getElementById('btn-full-xlsx').onclick = () => exportXLSX('ANT_Traders_Full_Workbook.xlsx', [getDashSheet(), getRefSheet(), getPosSheet(), getIPOSheet(), getNotesSheet(), ...MONTHS.map(m => getMonthSheet(m.id))]);
 
       // ==================== STARTUP ====================
       applyTheme(safeGet('localStorage', THEME_KEY) || 'quantum');
@@ -4159,6 +4673,16 @@
         }
       } catch (e) {}
       loadStateFromCloud(true, 4000);
+
+      // Background auto-sync every 30s (skips while logged out, modal open, or typing)
+      setInterval(() => {
+        if (!currentRole) return;
+        const modalOpen = !document.getElementById('modal-root')?.classList.contains('hidden');
+        const activeTag = document.activeElement?.tagName;
+        const isTyping = activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA';
+        if (modalOpen || isTyping) return;
+        loadStateFromCloud(true, 5000);
+      }, 30000);
     });
   </script>
 </body>
