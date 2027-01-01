@@ -1347,7 +1347,7 @@
           .map(b => b.toString(16).padStart(2, '0')).join('');
       }
 
-      async function migratePasswordsToHash() {
+      async function migratePasswordsToHash(allowSave = false) {
         let changed = false;
         for (const u of (state.users || [])) {
           if (u && u.password && !isHashed(u.password)) {
@@ -1355,7 +1355,7 @@
             changed = true;
           }
         }
-        if (changed) saveState(state, false);
+        if (changed && allowSave) saveState(state, false);
       }
 
       const ADVISOR_SIGNALS = ['Personal Wishlist', 'Liquide Advisor', 'Others'];
@@ -1663,15 +1663,27 @@
         setSyncStatus('busy', 'Syncing...');
         try {
           let toPush = payload;
-          if (!forceOverwrite) {
-            const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.main&select=payload,updated_at`, {
-              method: 'GET',
-              headers: { ...SB_HEADERS, 'Cache-Control': 'no-cache' }
-            });
-            if (checkRes.ok) {
-              const rows = await checkRes.json();
-              const remoteRow = rows && rows[0];
-              if (remoteRow && remoteRow.payload) {
+          const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.main&select=payload,updated_at`, {
+            method: 'GET',
+            headers: { ...SB_HEADERS, 'Cache-Control': 'no-cache' }
+          });
+          if (checkRes.ok) {
+            const rows = await checkRes.json();
+            const remoteRow = rows && rows[0];
+            if (remoteRow && remoteRow.payload) {
+              const remoteStocksCount = Array.isArray(remoteRow.payload.stocks) ? remoteRow.payload.stocks.length : 0;
+              const localStocksCount = Array.isArray(payload.stocks) ? payload.stocks.length : 0;
+              // Safety Lock 1: Never allow an empty local stock list to overwrite a populated cloud row
+              if (!forceOverwrite && remoteStocksCount > 0 && localStocksCount === 0) {
+                state = normalizeState(remoteRow.payload);
+                lastCloudUpdatedAt = remoteRow.updated_at || new Date().toISOString();
+                safeSet('localStorage', STORAGE_KEY, JSON.stringify(state));
+                setSyncStatus('ok', 'Cloud Synced (Protected)');
+                if (currentRole) renderAll();
+                showToast('Blocked empty overwrite — restored stocks from cloud');
+                return false;
+              }
+              if (!forceOverwrite) {
                 const remoteTs = remoteRow.updated_at ? new Date(remoteRow.updated_at).getTime() : 0;
                 const localTs = lastCloudUpdatedAt ? new Date(lastCloudUpdatedAt).getTime() : 0;
                 if (!localTs || remoteTs > localTs + 1000) {
@@ -1726,20 +1738,20 @@
             lastCloudUpdatedAt = row.updated_at || new Date().toISOString();
             safeSet('localStorage', STORAGE_KEY, JSON.stringify(state));
             setSyncStatus('ok', 'Cloud Synced');
-            await migratePasswordsToHash();
+            await migratePasswordsToHash(true);
             if (currentRole) renderAll();
             if (!silent) showToast('Synced latest data from cloud');
             return true;
           } else {
-            // Only initialize cloud if Supabase explicitly returned an empty table (0 rows)
-            if (Array.isArray(rows) && rows.length === 0) {
-              await migratePasswordsToHash();
+            // Only initialize cloud if Supabase explicitly returned an empty table AND we actually have local stocks
+            if (Array.isArray(rows) && rows.length === 0 && Array.isArray(state.stocks) && state.stocks.length > 0) {
+              await migratePasswordsToHash(false);
               const ok = await pushStateToCloud(state, true);
               if (ok && !silent) showToast('Cloud database initialized');
               return ok;
             }
             setSyncStatus('offline', 'Cloud empty/invalid');
-            if (!silent) showToast('Cloud returned unexpected data');
+            if (!silent) showToast('Cloud returned empty or unexpected data');
             return false;
           }
         } catch (e) {
@@ -4663,7 +4675,7 @@
 
       // ==================== STARTUP ====================
       applyTheme(safeGet('localStorage', THEME_KEY) || 'quantum');
-      migratePasswordsToHash();
+      migratePasswordsToHash(false);
       try {
         const rawSess = safeGet('sessionStorage', SESSION_KEY);
         if (rawSess) {
